@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('빠른 상담')}"></head>
+<body>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('inquiries')}"></aside>
+  <main class="main-content inquiry-page">
+    <h1>빠른 상담</h1>
+    <p class="notice" role="alert">빠른 상담을 사용하려면 관리자가 상담 이력과 담당자, 후속 업무 설정을 마쳐야 합니다.</p>
+    <a class="button" th:href="@{/customers}">고객 목록으로</a>
+  </main>
+</div>
+</body>
+</html>

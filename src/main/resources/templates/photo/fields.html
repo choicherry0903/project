@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div class="form-grid photo-fields" th:fragment="metadata">
+  <div class="field">
+    <label for="roomName">공간명 *</label>
+    <input th:field="*{roomName}" list="photo-rooms" required maxlength="100" placeholder="예) 거실, 안방, 공용 욕실">
+    <datalist id="photo-rooms">
+      <option th:each="room : ${suggestions}" th:value="${room}"></option>
+    </datalist>
+  </div>
+  <div class="field">
+    <label for="phase">시공 시점 *</label>
+    <select th:field="*{phase}" required>
+      <option value="">시점 선택</option>
+      <option th:each="option : ${phases}" th:value="${option.key}" th:text="${option.value}"></option>
+    </select>
+  </div>
+  <div class="field full-row">
+    <label for="notes">특이사항</label>
+    <textarea th:field="*{notes}" rows="3" maxlength="1000" placeholder="예) 창문 오른쪽 벽에 누수 흔적이 있어 보수 필요"></textarea>
+  </div>
+</div>
+</body>
+</html>

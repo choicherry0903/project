@@ -1,0 +1,19 @@
+.analytics-page { min-width:0; }
+.analytics-page section { scroll-margin-top:20px; }
+.analytics-toolbar, .analytics-toolbar form, .analytics-toolbar nav {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+}
+.analytics-toolbar { justify-content:space-between; margin-bottom:20px; gap:14px; }
+.analytics-toolbar nav { gap:4px; margin-left:-6px; }
+.analytics-toolbar nav a { font-size:13px; padding:7px 8px; color:var(--accent); }
+.analytics-toolbar nav a:hover { background:#e5eee8; }
+.analytics-toolbar input { width:auto; min-width:0; background:white; border:1px solid #c8d6d0; border-radius:8px; padding:8px; }
+.analytics-bottom { margin-block:20px; text-align:right; }
+@media(max-width:760px) {
+  .app-shell:has(.analytics-page) { grid-template-rows:auto 1fr; }
+  .analytics-toolbar form { width:100%; }
+  .analytics-toolbar input { width:8em; flex:auto; }
+  .analytics-toolbar nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); width:100%; gap:0; margin:0; background:#e5eee8; border-radius:8px; }
+  .analytics-toolbar nav a { text-align:center; padding:9px 1px; font-size:12px; letter-spacing:-.35px; word-break:keep-all; }
+  .analytics-page .page-header .form-actions { flex-wrap:wrap; }
+}

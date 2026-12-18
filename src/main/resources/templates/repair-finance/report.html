@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"><body>
+<section th:fragment="repairs(data,monthly)" th:unless="${data.rows.isEmpty()}" class="panel repair-report">
+  <div class="panel-heading">
+    <h2>A/S 누적 정산</h2>
+    <span th:if="${monthly}" th:text="|조회 월 A/S 수금 ${#numbers.formatInteger(data.monthReceipts,1,'COMMA')}원|"></span>
+  </div>
+  <div class="repair-totals">
+    <div><small>청구액</small><strong th:text="|${#numbers.formatInteger(data.billed,1,'COMMA')}원|"></strong></div>
+    <div><small>수금액</small><strong th:text="|${#numbers.formatInteger(data.collected,1,'COMMA')}원|"></strong></div>
+    <div><small>A/S 미수금</small><strong th:text="|${#numbers.formatInteger(data.due(),1,'COMMA')}원|"></strong></div>
+    <div><small>원가에 포함된 A/S 비용</small><strong th:text="|${#numbers.formatInteger(data.cost,1,'COMMA')}원|"></strong></div>
+    <div><small>A/S 손익 변화</small><strong th:text="|${#numbers.formatInteger(data.effect(),1,'COMMA')}원|"></strong></div>
+  </div>
+  <p class="report-note" th:text="|유상 원가 ${#numbers.formatInteger(data.paidCost,1,'COMMA')}원 · 무상 원가 ${#numbers.formatInteger(data.freeCost,1,'COMMA')}원 · 검토 중 원가 ${#numbers.formatInteger(data.pendingCost(),1,'COMMA')}원|"></p>
+  <details class="panel-body">
+    <summary th:text="|건별 A/S 미수금 및 손익 · ${data.rows.size()}건|"></summary>
+    <a class="repair-row" th:each="line : ${data.rows}" th:href="${line.path()}">
+      <span th:text="|${line.site} · #${line.id} · ${line.label()}|"></span>
+      <span th:text="|미수금 ${#numbers.formatInteger(line.due(),1,'COMMA')}원|"></span>
+      <strong th:text="|손익 변화 ${#numbers.formatInteger(line.effect(),1,'COMMA')}원 →|"></strong>
+    </a>
+  </details>
+</section>
+</body></html>

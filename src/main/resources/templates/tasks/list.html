@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section class="panel task-panel" th:fragment="projectTasks">
+  <div class="panel-heading">
+    <h2>후속 업무</h2>
+    <a class="button compact" th:href="@{/customers/{projectId}/tasks/new(projectId=${form.id})}">＋ 업무 추가</a>
+  </div>
+  <div th:replace="~{tasks/list :: rows(${projectTasks})}"></div>
+</section>
+<section class="panel task-panel" th:fragment="inquiryTasks">
+  <div class="panel-heading">
+    <h2>후속 업무</h2>
+    <a class="button compact" th:href="@{/inquiries/{id}/tasks/new(id=${entry.id})}">＋ 업무 추가</a>
+  </div>
+  <div th:replace="~{tasks/list :: rows(${inquiryTasks})}"></div>
+</section>
+<div th:fragment="rows(tasks)" class="panel-body">
+  <p class="task-empty" th:if="${#lists.isEmpty(tasks)}">예약된 후속 업무가 없습니다.</p>
+  <ul th:unless="${#lists.isEmpty(tasks)}" class="task-list">
+    <li th:each="item : ${tasks}">
+      <div class="task-details">
+        <div class="task-title">
+          <a th:href="@{/tasks/{id}/edit(id=${item.id()})}" th:text="${item.kind()}"></a>
+          <span th:if="${item.completed()}" class="badge" th:text="|완료 · ${item.completedLabel()}|"></span>
+          <span th:if="${item.overdue()}" class="badge task-overdue">기한 초과</span>
+        </div>
+        <p class="task-summary" th:text="|${item.dueLabel()}까지 · ${item.assigneeName()}|"></p>
+        <p th:if="${item.description() != null}" class="task-memo" th:text="${item.description()}"></p>
+      </div>
+      <div class="form-actions">
+        <a class="text-link" th:href="@{/tasks/{id}/edit(id=${item.id()})}">수정</a>
+        <form th:replace="~{tasks/list :: toggle(${item})}"></form>
+      </div>
+    </li>
+  </ul>
+</div>
+<form th:fragment="toggle(item)" method="post" th:action="@{/tasks/{id}/toggle(id=${item.id()})}">
+  <input type="hidden" name="version" th:value="${item.version()}">
+  <button class="button compact" type="submit" th:text="${item.completed() ? '재개' : '완료'}"
+          th:attr="aria-label=|${item.kind()} ${item.completed() ? '재개' : '완료'}|"></button>
+</form>
+</body>
+</html>

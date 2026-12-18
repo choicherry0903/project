@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head(${current == null ? '현장 상담 추가' : '현장 상담 정정'})}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main id="main" class="main-content history-page"
+        th:with="actionUrl=${current == null} ? @{/customers/{id}/consultations/new(id=${project.id})} : @{/customers/{id}/consultations/{entry}/correct(id=${project.id},entry=${current.id()})}">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow"><a th:href="@{/customers(projectId=${project.id})}" th:text="|${project.customerName} › ${project.projectName}|"></a></p>
+        <h1 th:text="${current == null ? '현장 상담 추가' : '현장 상담 정정'}"></h1>
+        <p class="description" th:text="${current == null ? '같은 상담에서 논의한 공정을 한 번에 기록합니다.' : '원문과 이전 정정본은 보존됩니다. 추가로 상담했다면 새 상담으로 등록해 주세요.'}"></p>
+      </div>
+    </header>
+    <form th:action="${actionUrl}" method="post" th:object="${draft}">
+      <input type="hidden" name="requestKey" th:value="*{requestKey}">
+      <input type="hidden" th:if="${current != null}" th:field="*{revision}">
+      <div th:if="${#fields.hasAnyErrors()}" class="notice error-alert" role="alert">
+        <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+        <a th:if="${conflict}" class="text-link" th:href="${actionUrl}" target="_blank" rel="noopener">최신 상담 확인 ↗</a>
+      </div>
+      <section class="panel">
+        <div class="panel-heading"><h2 th:text="${project.projectName}"></h2><span class="badge" th:text="|작성 직원 · ${currentStaff.displayName}|"></span></div>
+        <div class="panel-body form-grid">
+          <div class="field">
+            <label for="consultedAt">상담 일시 (한국 시간)</label>
+            <input type="datetime-local" th:field="*{consultedAt}" required>
+          </div>
+          <div class="field">
+            <label for="channel">상담 경로</label>
+            <select th:field="*{channel}" required>
+              <option th:if="${current != null && current.channel() == '등록 시 입력'}" value="등록 시 입력">등록 시 입력</option>
+              <option th:each="option : ${channels}" th:value="${option}" th:text="${option}"></option>
+            </select>
+          </div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>공정별 상담 내용</h2>
+          <button id="history-add" type="button" class="button compact" aria-controls="history-rows">+ 공정 추가</button>
+        </div>
+        <div class="panel-body">
+          <div class="history-rows" id="history-rows">
+            <div th:each="item, row : *{consultationItems}" class="history-row">
+              <div class="field">
+                <label th:for="|category-${row.index}|">공정</label>
+                <select th:id="|category-${row.index}|" th:name="|consultationItems[${row.index}].category|" required>
+                  <option value="">공정 선택</option>
+                  <option th:each="option : ${categories}" th:text="${option}" th:value="${option}" th:selected="${item.category == option}"></option>
+                </select>
+                <label th:for="|customCategory-${row.index}|" th:hidden="${item.category != '기타'}">기타 공정명</label>
+                <input th:id="|customCategory-${row.index}|" th:name="|consultationItems[${row.index}].customCategory|"
+                       th:value="${item.customCategory}" maxlength="100" th:hidden="${item.category != '기타'}" th:disabled="${item.category != '기타'}" th:required="${item.category == '기타'}">
+              </div>
+              <div class="field">
+                <label th:for="|content-${row.index}|">상담 내용</label>
+                <textarea th:id="|content-${row.index}|" th:name="|consultationItems[${row.index}].content|"
+                          rows="3" maxlength="2000" required placeholder="논의한 범위와 고객 요청 사항을 입력해 주세요." th:text="${item.content}"></textarea>
+              </div>
+              <button type="button" class="button compact" th:aria-label="|${row.count}번째 공정 삭제|">삭제</button>
+            </div>
+          </div>
+          <p class="sr-only" id="history-info" role="status"></p>
+        </div>
+      </section>
+      <th:block th:if="${current == null and taskStaff != null}">
+        <section th:replace="~{tasks/fields :: optional(${draft.task},${draft.addTask})}"></section>
+      </th:block>
+      <section class="panel" th:if="${current != null}">
+        <div class="panel-body field">
+          <label for="reason">정정 사유</label>
+          <textarea th:field="*{reason}" required rows="2" maxlength="1000" placeholder="예) 고객이 선택한 도배 자재명을 잘못 기록해 바로잡습니다."></textarea>
+        </div>
+      </section>
+      <div class="form-actions">
+        <a class="button" th:href="@{/customers(projectId=${project.id})}">돌아가기</a>
+        <button class="button primary" type="submit" th:text="${current == null ? '상담 저장' : '정정 저장'}"></button>
+      </div>
+    </form>
+  </main>
+</div>
+<script>
+  const rows = document.getElementById('history-rows');
+  const add = document.getElementById('history-add');
+  const info = document.getElementById('history-info');
+  function updateCategory(row) {
+    const custom = row.querySelector('select').value === '기타';
+    const field = row.querySelector('input');
+    field.hidden = field.disabled = !custom;
+    field.required = custom;
+    field.previousElementSibling.hidden = !custom;
+  }
+  function renumber() {
+    const count = rows.children.length;
+    add.disabled = count >= 100;
+    Array.from(rows.children).forEach((row, i) => {
+      row.querySelectorAll('select,input,textarea').forEach(field => {
+        const key = field.name.split('.')[1];
+        field.name = 'consultationItems[' + i + '].' + key;
+        field.id = key + '-' + i;
+        field.previousElementSibling.htmlFor = field.id;
+      });
+      const remove = row.querySelector('button');
+      remove.disabled = count === 1;
+      remove.setAttribute('aria-label', (i + 1) + '번째 공정 삭제');
+    });
+    info.textContent = '총 ' + count + '개 공정';
+  }
+  add.addEventListener('click', () => {
+    if (rows.children.length >= 100) return;
+    const row = rows.firstElementChild.cloneNode(true);
+    row.querySelector('select').value = '';
+    row.querySelector('input').value = '';
+    row.querySelector('textarea').value = '';
+    updateCategory(row);
+    rows.append(row);
+    renumber();
+    row.querySelector('select').focus();
+  });
+  rows.addEventListener('change', event => {
+    if (event.target.matches('select')) updateCategory(event.target.closest('.history-row'));
+  });
+  rows.addEventListener('click', event => {
+    if (!event.target.matches('button') || rows.children.length <= 1) return;
+    event.target.closest('.history-row').remove();
+    renumber();
+    add.focus();
+  });
+  renumber();
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('협력 작업자 정보')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('workers')}"></aside>
+  <main id="main" class="main-content ops-workers" th:with="editing=${person.id>0}">
+    <header class="page-header">
+      <div><p class="eyebrow">작업자 관리</p><h1 th:text="${editing?'협력 작업자 수정':'협력 작업자 등록'}"></h1></div>
+      <a class="button" th:href="@{/workers}">명부로 돌아가기</a>
+    </header>
+    <div class="notice work-urgent" th:if="${problem}" role="alert" th:text="${problem}"></div>
+    <form class="panel" method="post" th:action="${editing} ? @{/workers/{id}/edit(id=${person.id})} : @{/workers/new}">
+      <input type="hidden" th:if="${editing}" name="version" th:value="${person.version}">
+      <input type="hidden" th:unless="${editing}" name="requestKey" th:value="${person.requestKey}">
+      <div class="panel-body">
+        <p class="help" th:text="${editing?'배정을 중지해도 이전 일정에는 작업자가 남습니다. 이름과 소속 변경은 기존 일정에도 반영됩니다.':'협력 작업자는 로그인 계정 없이 공사 일정에 배정됩니다.'}"></p>
+        <div class="form-grid">
+          <label class="field">이름<input name="name" th:value="${person.name}" required maxlength="50" autocomplete="off"></label>
+          <label class="field">소속 업체<input name="companyName" th:value="${person.companyName}" placeholder="개인 작업자는 ‘개인’ 입력" required maxlength="100"></label>
+          <label class="field">주요 공종<input name="trade" th:value="${person.trade}" placeholder="예) 도배, 목공, 타일" required maxlength="50"></label>
+          <label class="field">연락처 (선택)<input type="tel" name="phone" th:value="${person.phone}" maxlength="30" autocomplete="off"></label>
+          <label class="field" th:if="${editing}">신규 배정
+            <select name="active">
+              <option value="true" th:selected="${person.active}">배정 가능</option>
+              <option value="false" th:selected="${!person.active}">배정 중지</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-actions">
+          <a class="text-link" th:if="${editing}" th:href="@{/schedule(worker=${'P'+person.id})}">작업 일정 확인</a>
+          <button type="submit" class="button primary">저장</button>
+        </div>
+      </div>
+    </form>
+  </main>
+</div>
+</body></html>

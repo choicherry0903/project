@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('견적 관리')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main id="main" class="main-content quote-view" th:with="root=@{/customers/{id}/estimates(id=${project.id})}">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+        <h1>견적 관리</h1></div>
+      <a class="button primary" th:href="|${root}/new|">＋ 견적 작성</a>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'estimates')}"></nav>
+    <section class="panel">
+      <div class="panel-heading"><h2>현장 견적서</h2><span class="badge" th:text="|총 ${estimates.size()}건|"></span></div>
+      <div class="empty-state" th:if="${estimates.isEmpty()}">
+        <h3>첫 견적서를 작성해 보세요.</h3>
+        <p>실측한 공간의 면적을 불러오거나 품목과 수량을 직접 입력할 수 있습니다.</p>
+        <a class="button compact" th:href="@{/customers/{id}/measurements(id=${project.id})}">실측 정보 확인</a>
+      </div>
+      <article th:each="e : ${estimates}" class="quote-revision" th:with="path=|${root}/${e.id}|">
+        <a class="quote-row" th:href="${path}">
+          <div><strong th:text="|${e.revision}차 견적|"></strong> <span class="badge" th:text="${e.state()}"></span>
+            <small th:text="|${e.updated} 변경|"></small>
+            <p th:if="${e.reason}" th:text="${e.reason}"></p></div>
+          <div class="quote-right"><strong th:text="|${e.amount()}원|"></strong>
+            <small th:if="${e.until != null}" th:text="${e.validity()}"></small></div>
+        </a>
+        <div class="form-actions">
+          <a class="text-link" th:href="${path}">상세 보기</a>
+          <a class="button compact" th:href="|${path}/copy|">복사해 새 견적</a>
+          <a class="button compact primary" th:if="${e.draft()}" th:href="|${path}/edit|">이어서 작성</a>
+        </div>
+      </article>
+    </section>
+    <p class="help" th:unless="${estimates.isEmpty()}">상세 화면에서 견적을 비교하고 확정할 수 있습니다. 확정 후 내용을 변경할 때는 새 차수로 복사해 주세요.</p>
+  </main>
+</div>
+</body>
+</html>

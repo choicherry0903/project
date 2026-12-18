@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head(${entry == null ? '작업일지 작성' : '작업일지 수정'})}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main class="main-content log-page" id="main" th:with="site=@{/customers/{p}(p=${project.id})},editing=${entry != null}">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+        <h1 th:text="${editing ? '작업일지 수정' : '작업일지 작성'}"></h1>
+      </div>
+      <a class="button" th:href="|${site}/logs|">일지 목록</a>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'logs')}"></nav>
+    <p class="notice error-alert" th:if="${logError}" role="alert" th:text="${logError}"></p>
+    <section th:if="${schedules.isEmpty()}" class="panel empty-state">
+      <h2>일지에 연결할 일정이 없습니다.</h2>
+      <p>취소되지 않은 일정 중 오늘까지 시작한 일정을 선택할 수 있습니다.</p>
+      <a class="button primary" th:href="|${site}/schedules/new|">공사 일정 등록</a>
+    </section>
+    <form th:if="${!schedules.isEmpty() or submitted == true}" method="post"
+          th:object="${logForm}" th:action="${editing ? site + '/logs/' + entry.id + '/edit' : site + '/logs/new'}">
+      <input th:if="${editing}" type="hidden" th:field="*{version}">
+      <input th:unless="${editing}" type="hidden" th:field="*{requestKey}">
+      <div th:if="${#fields.hasAnyErrors()}" class="notice error-alert log-errors" role="alert">
+        <span th:each="err : ${#fields.allDetailedErrors()}"
+              th:text="${err.code == 'typeMismatch' ? '작업일과 인원, 선택한 공정과 사진을 확인해 주세요.' : err.message}"></span>
+      </div>
+      <section class="panel">
+        <div class="panel-heading"><h2>작업 기록</h2><a class="text-link" th:href="|${site}/schedules|" target="_blank" rel="noopener">일정 확인 ↗</a></div>
+        <div class="panel-body form-grid">
+          <div class="field full-row">
+            <label for="scheduleId">공정과 일정</label>
+            <select th:field="*{scheduleId}" required>
+              <option value="">공사 일정을 선택하세요</option>
+              <option th:each="s : ${schedules}" th:value="${s.id}" th:text="${s.label()}"
+                      th:attr="data-start=${s.start},data-end=${s.suggested(today)}"></option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="workDate">작업일</label>
+            <input type="date" th:field="*{workDate}" th:max="${today}" required>
+          </div>
+          <div class="field">
+            <label for="headcount">작업 인원 (명)</label>
+            <input type="number" inputmode="numeric" th:field="*{headcount}" min="1" max="9999" required>
+          </div>
+          <div class="field full-row">
+            <label for="content">작업 내용</label>
+            <textarea th:field="*{content}" rows="4" maxlength="2000" required placeholder="시공한 공간과 진행 상황을 기록하세요."></textarea>
+          </div>
+          <div class="field">
+            <label for="nextPlan">다음 계획 (선택)</label>
+            <textarea th:field="*{nextPlan}" rows="3" maxlength="1000"></textarea>
+          </div>
+          <div class="field">
+            <label for="issue">문제 기록 (선택)</label>
+            <textarea th:field="*{issue}" rows="3" maxlength="1000" th:readonly="${editing and entry.hasIssue() and entry.resolved}"
+                      placeholder="기록한 문제는 일지 목록에서 해결 처리합니다."></textarea>
+            <small th:if="${editing and entry.hasIssue() and entry.resolved}">문제를 수정하려면 목록에서 다시 열어 주세요.</small>
+          </div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><h2>현장 사진 연결 (선택)</h2>
+          <a class="text-link" th:href="|${site}/photos|" target="_blank" rel="noopener">현장 사진 등록 ↗</a>
+        </div>
+        <div class="panel-body">
+          <p th:if="${pictures.isEmpty()}" class="help">등록된 사진이 없습니다. 일지를 저장하고 사진을 올린 뒤 일지 수정에서 연결할 수 있습니다.</p>
+          <th:block th:unless="${pictures.isEmpty()}">
+            <p class="help">사진을 선택해 연결하세요. 선택을 해제해도 원본은 현장 사진에 남습니다.</p>
+            <input th:if="${pictures.size() > 8}" type="search" id="find-photo" placeholder="공간명, 시공 시점, 특이사항 검색" aria-label="사진 검색">
+            <div class="log-pictures log-picker">
+              <label th:each="photo : ${pictures}">
+                <input type="checkbox" th:field="*{photoIds}" th:value="${photo.id}">
+                <img th:src="|${site}/photos/${photo.id}/thumbnail|" alt="" loading="lazy">
+                <span th:text="${photo.label()}"></span>
+                <small th:if="${photo.notes != null}" th:text="${photo.notes}"></small>
+              </label>
+            </div>
+          </th:block>
+        </div>
+      </section>
+      <div class="form-actions">
+        <a class="button" th:href="|${site}/logs|">목록으로</a>
+        <button class="button primary" type="submit" th:disabled="${conflict == true or schedules.isEmpty()}">일지 저장</button>
+      </div>
+    </form>
+  </main>
+</div>
+<script>
+  const schedule = document.querySelector('#scheduleId');
+  const day = document.querySelector('#workDate');
+  const today = day?.max;
+  function adjustDates(changed) {
+    const option = schedule.selectedOptions[0];
+    day.min = option?.dataset.start || '';
+    day.max = option?.dataset.end || today;
+    if (changed && (day.value < day.min || day.value > day.max)) day.value = day.max;
+  }
+  if (schedule) {
+    adjustDates(false);
+    schedule.addEventListener('change', () => adjustDates(true));
+  }
+  document.querySelector('#find-photo')?.addEventListener('input', event => {
+    const q = event.target.value.trim().toLowerCase();
+    document.querySelectorAll('.log-picker label').forEach(photo => {
+      photo.hidden = !photo.textContent.toLowerCase().includes(q);
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('현장 사진')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main id="main" class="main-content photo-page">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow"><a th:href="@{/customers(projectId=${project.id})}" th:text="${project.projectName}">현장명</a></p>
+        <h1>현장 사진</h1>
+      </div>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'photos')}"></nav>
+    <div th:if="${photoMessage}" class="notice" role="status" th:text="${photoMessage}"></div>
+    <details class="panel photo-upload" th:object="${form}" th:open="${#fields.hasAnyErrors() or rooms.isEmpty()}">
+      <summary>사진 등록</summary>
+      <form method="post" th:action="@{/customers/{id}/photos(id=${project.id})}" class="panel-body"
+            enctype="multipart/form-data" id="photo-upload-form">
+        <input type="hidden" name="requestKey" th:value="*{requestKey}">
+        <div th:if="${#fields.hasAnyErrors()}" class="notice error-alert" role="alert">
+          <div>
+            <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+            <p>입력한 정보는 유지됩니다. 사진은 다시 선택해 주세요.</p>
+          </div>
+        </div>
+        <div class="photo-choose">
+          <label class="button">
+            <input type="file" name="files" accept="image/jpeg,image/png" capture="environment" class="sr-only" aria-describedby="photo-limits">
+            카메라 촬영
+          </label>
+          <label class="button">
+            <input type="file" name="files" accept="image/jpeg,image/png" multiple class="sr-only" aria-describedby="photo-limits">
+            사진 선택
+          </label>
+          <span class="photo-count" id="photo-count" role="status">선택한 사진이 없습니다.</span>
+          <button class="text-link" type="button" id="photo-clear" hidden>선택 해제</button>
+        </div>
+        <p class="help" id="photo-limits">JPG·PNG 최대 5장 · 장당 10MB, 합계 30MB 이내 · 가로·세로 각 8,192px, 2,400만 화소 이내</p>
+        <div id="photo-previews" class="photo-previews"></div>
+        <div th:replace="~{photo/fields :: metadata}"></div>
+        <div class="form-actions">
+          <p class="help">선택한 사진 모두에 같은 공간과 시점, 특이사항을 적용합니다.</p>
+          <button class="button primary" type="submit">사진 저장</button>
+        </div>
+      </form>
+    </details>
+    <section aria-labelledby="gallery-title">
+      <div class="photo-toolbar">
+        <h2 id="gallery-title">사진 모아보기 <span class="badge" th:text="|${total}장|">0장</span></h2>
+        <form th:unless="${rooms.isEmpty()}" th:action="@{/customers/{id}/photos(id=${project.id})}" method="get" class="photo-filters">
+          <select name="roomName" aria-label="공간별 보기">
+            <option value="">모든 공간</option>
+            <option th:each="room : ${rooms}" th:value="${room}" th:selected="${room == roomFilter}" th:text="${room}"></option>
+          </select>
+          <select name="phase" aria-label="시공 시점별 보기">
+            <option value="">모든 시점</option>
+            <option th:each="option : ${phases}" th:value="${option.key}" th:selected="${option.key == phaseFilter}" th:text="${option.value}"></option>
+          </select>
+          <button type="submit" class="button">조회</button>
+          <a class="text-link" th:href="@{/customers/{id}/photos(id=${project.id})}">초기화</a>
+        </form>
+      </div>
+      <div class="panel empty-state" th:if="${photos.isEmpty()}">
+        <h3 th:text="${rooms.isEmpty() ? '등록된 현장 사진이 없습니다.' : '선택한 조건의 사진이 없습니다.'}"></h3>
+        <p th:if="${rooms.isEmpty()}">공간과 시점을 기록하면 시공 전후 모습을 모아 볼 수 있습니다.</p>
+        <a th:unless="${rooms.isEmpty()}" class="text-link" th:href="@{/customers/{id}/photos(id=${project.id})}">전체 사진 보기</a>
+      </div>
+      <ul class="photo-grid" th:unless="${photos.isEmpty()}">
+        <li th:each="photo : ${photos}">
+          <a class="photo-tile" th:href="@{/customers/{project}/photos/{id}(project=${project.id},id=${photo.id})}">
+            <img th:src="@{/customers/{project}/photos/{id}/thumbnail(project=${project.id},id=${photo.id})}"
+                 loading="lazy" decoding="async" th:alt="|${photo.roomName} ${photo.phaseLabel()} 사진 크게 보기|">
+            <span class="photo-caption">
+              <span class="photo-title"><strong th:text="${photo.roomName}"></strong>
+                <span class="badge" th:attr="data-phase=${photo.phase}" th:text="${photo.phaseLabel()}"></span>
+              </span>
+              <span th:if="${photo.notes != null}" class="photo-note" th:text="${photo.notes}"></span>
+              <small th:text="|${photo.created} · ${photo.uploader}|"></small>
+            </span>
+          </a>
+        </li>
+      </ul>
+      <div class="photo-pages" th:if="${page > 1 or hasNext}">
+        <a class="button compact" th:if="${page > 1}" th:href="@{/customers/{id}/photos(id=${project.id},roomName=${roomFilter},phase=${phaseFilter},page=${page-1})}">이전</a>
+        <span th:text="|${page}페이지|"></span>
+        <a class="button compact" th:if="${hasNext}" th:href="@{/customers/{id}/photos(id=${project.id},roomName=${roomFilter},phase=${phaseFilter},page=${page+1})}">다음</a>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  const upload = document.getElementById('photo-upload-form');
+  const inputs = [...upload.querySelectorAll('input[type="file"]')];
+  const count = document.getElementById('photo-count');
+  const clear = document.getElementById('photo-clear');
+  const previews = document.getElementById('photo-previews');
+  function refreshSelection() {
+    for (const image of previews.children) URL.revokeObjectURL(image.src);
+    previews.replaceChildren();
+    const files = inputs.flatMap(input => Array.from(input.files));
+    const size = files.reduce((sum, file) => sum + file.size, 0);
+    const mb = 1024 * 1024;
+    clear.hidden = !files.length;
+    let problem = '';
+    if (files.length > 5) problem = '한 번에 최대 5장까지 선택해 주세요.';
+    else if (files.some(file => file.size > 10 * mb) || size > 30 * mb) problem = '장당 10MB, 전체 30MB까지 선택해 주세요.';
+    else if (files.some(file => !['image/jpeg', 'image/png'].includes(file.type))) problem = 'JPG 또는 PNG 사진을 선택해 주세요.';
+    count.textContent = problem || (files.length ? files.length + '장 선택 · ' + (size / mb).toFixed(1) + 'MB' : '선택한 사진이 없습니다.');
+    count.classList.toggle('photo-problem', Boolean(problem));
+    upload.querySelector('button[type=submit]').disabled = Boolean(problem);
+    if (!problem) for (const file of files) {
+      const image = document.createElement('img');
+      image.alt = file.name;
+      image.src = URL.createObjectURL(file);
+      previews.append(image);
+    }
+  }
+  inputs.forEach(input => input.addEventListener('change', refreshSelection));
+  clear.addEventListener('click', () => {
+    inputs.forEach(input => { input.value = ''; });
+    refreshSelection();
+    inputs[0].focus();
+  });
+  upload.addEventListener('submit', event => {
+    if (!inputs.some(input => input.files.length)) {
+      event.preventDefault();
+      count.textContent = '먼저 사진을 촬영하거나 선택해 주세요.';
+      inputs[0].focus();
+    } else upload.querySelector('button[type=submit]').disabled = true;
+  });
+  window.addEventListener('pageshow', refreshSelection);
+</script>
+</body>
+</html>

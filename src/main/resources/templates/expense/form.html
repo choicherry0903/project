@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('비용 등록')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('finance')}"></aside>
+  <main id="main" class="main-content expense" th:with="base=@{/customers/{p}/costs(p=${project.id})},labor=${expense.kind == 'LABOR'}">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="|${project.customerName} › ${project.projectName}|"></p>
+        <h1 th:text="|${kindLabel} 등록|"></h1></div>
+      <a class="button" th:href="${base}">비용 장부</a>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'costs')}"></nav>
+    <p class="notice" th:if="${expense.repairId != null}">등록한 비용은
+      <a class="text-link" th:href="@{/customers/{p}/repairs/{r}/finance(p=${project.id},r=${expense.repairId})}" th:text="|A/S #${expense.repairId}|"></a>에 연결됩니다.
+    </p>
+    <div class="expense-tabs" th:unless="${expense.repairId != null}">
+      <a class="button" th:classappend="${labor ? 'primary' : ''}" th:href="|${base}/new?kind=LABOR|">인건비</a>
+      <a class="button" th:classappend="${expense.kind == 'OUTSOURCE' ? 'primary' : ''}" th:href="|${base}/new?kind=OUTSOURCE|">외주비</a>
+      <a class="button" th:classappend="${expense.kind == 'EXPENSE' ? 'primary' : ''}" th:href="|${base}/new?kind=EXPENSE|">기타 경비</a>
+    </div>
+    <form class="panel panel-body expense-source" th:action="|${base}/new|" method="get">
+      <input type="hidden" name="kind" th:value="${expense.kind}">
+      <input th:if="${expense.repairId != null}" type="hidden" name="repairId" th:value="${expense.repairId}">
+      <label class="field">공정 일정 또는 작업일지 연결
+        <select name="link">
+          <option value="" th:text="${labor ? '일정 또는 일지를 선택해 주세요' : '연결 없이 직접 입력'}"></option>
+          <optgroup label="작업일지">
+            <option th:each="log : ${source.logs()}" th:value="|L${log.id()}|" th:selected="${log.id() == expense.logId}"
+                    th:text="|일지 #${log.id()} · ${log.date()} · ${log.type()}|"></option>
+          </optgroup>
+          <optgroup label="공정 일정">
+            <option th:each="s : ${source.schedules()}" th:value="|S${s.id()}|"
+                    th:selected="${s.id() == expense.scheduleId and expense.logId == null}"
+                    th:text="|${s.type()} · ${s.period()}|"></option>
+          </optgroup>
+        </select>
+      </label>
+      <button type="submit" class="button">불러오기</button>
+      <small>불러오면 작성 중인 입력값이 초기화됩니다.</small>
+    </form>
+    <form id="expense-form" method="post" enctype="multipart/form-data" th:action="|${base}/new|" th:object="${expense}">
+      <input type="hidden" th:field="*{kind}"><input type="hidden" th:field="*{requestKey}">
+      <th:block th:if="${expense.repairId != null}">
+        <input type="hidden" th:field="*{repairId}"><input type="hidden" th:field="*{repairVersion}">
+      </th:block>
+      <input type="hidden" th:field="*{scheduleId}"><input type="hidden" th:field="*{scheduleVersion}">
+      <input type="hidden" th:field="*{logId}"><input type="hidden" th:field="*{logVersion}">
+      <div class="notice error" role="alert" th:if="${#fields.hasErrors('*')}">
+        <p th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
+        <p th:if="${reselect == true}">저장하려면 영수증 사진을 다시 선택해 주세요.</p>
+      </div>
+      <section class="panel empty-state" th:if="${labor and source.crew().isEmpty()}">
+        <h2 th:text="${source.schedule() == null ? '일정을 불러와 출근자를 선택해 주세요' : '배정된 인력이 없습니다'}"></h2>
+        <p>시작일이 지난 일정과 오늘 시작하는 일정에서 인건비를 등록할 수 있습니다.</p>
+        <a class="button" th:href="@{/customers/{p}/schedules(p=${project.id})}">일정과 인력 배정 확인</a>
+      </section>
+      <th:block th:unless="${labor and source.crew().isEmpty()}">
+        <section class="panel">
+          <div class="panel-heading">
+            <h2 th:text="${source.schedule() == null ? '비용 정보' : source.schedule().type()}"></h2>
+            <span class="help" th:if="${source.schedule() != null}" th:text="${source.schedule().period()}"></span>
+          </div>
+          <div class="panel-body expense-grid">
+            <label class="field"><span th:text="${labor ? '실제 출근일' : '발생일'}"></span>
+              <input th:field="*{incurredDate}" type="date" th:readonly="${expense.logId != null}"
+                     th:min="${source.schedule() != null ? source.first() : null}"
+                     th:max="${source.schedule() != null and source.last().isBefore(today) ? source.last() : today}" required>
+            </label>
+            <label class="field">지급 예정일 (선택)<input type="date" th:field="*{dueDate}"></label>
+            <label class="field">공정명
+              <input th:field="*{processName}" maxlength="50" list="trades" required>
+            </label>
+            <datalist id="trades"><option th:each="name : ${categories}" th:value="${name}"></option></datalist>
+            <th:block th:unless="${labor}">
+              <label class="field">비용명<input th:field="*{title}" maxlength="200" required
+                     th:placeholder="${expense.kind == 'OUTSOURCE' ? '예시 · 욕실 방수 시공' : '예시 · 주차비, 운반비'}"></label>
+              <label class="field" th:if="${expense.kind == 'OUTSOURCE'}">협력업체 선택
+                <select th:field="*{partner}"><option value="">지급처 직접 입력</option>
+                  <option th:each="p : ${source.partners()}" th:value="${p.code()}" th:text="${p.label()}"></option>
+                </select>
+              </label>
+              <label class="field" id="payee-label">지급처<input th:field="*{payee}" maxlength="200" placeholder="업체명 또는 지급 대상"></label>
+              <label class="field">공급가액 (원)<input th:field="*{amount}" inputmode="numeric" maxlength="23" placeholder="부가세 제외" required></label>
+            </th:block>
+          </div>
+        </section>
+        <section class="panel" th:if="${labor}">
+          <div class="panel-heading"><h2>출근자별 인건비</h2><span class="help">출근한 사람만 선택하세요. 반일은 일당의 50%를 원 단위로 반올림합니다.</span></div>
+          <div th:each="row,i : *{rows}" class="panel-body expense-row"
+               th:with="person=${source.crew()[row.code]}">
+            <input type="hidden" th:field="*{rows[__${i.index}__].code}">
+            <input type="hidden" th:field="*{rows[__${i.index}__].rateVersion}">
+            <label class="expense-check">
+              <input type="checkbox" th:field="*{rows[__${i.index}__].selected}" class="attend">
+              <span><strong th:text="${person == null ? '배정 정보 확인 필요' : person.name()}"></strong>
+                <small th:if="${person != null}" th:text="${person.info() + (person.leader() ? ' · 팀장' : '')}"></small></span>
+            </label>
+            <label class="field">일당 (원)<input class="rate" th:field="*{rows[__${i.index}__].dailyRate}" maxlength="23" inputmode="numeric"></label>
+            <label class="expense-check"><input class="half" type="checkbox" th:field="*{rows[__${i.index}__].halfDay}">반일</label>
+            <label class="field">연장 금액 (원)<input class="extra" th:field="*{rows[__${i.index}__].overtime}" maxlength="23" inputmode="numeric" placeholder="0"></label>
+            <label class="expense-check"><input type="checkbox" th:field="*{rows[__${i.index}__].saveRate}">기본 일당 저장</label>
+            <output>미선택</output>
+          </div>
+          <div class="panel-body expense-total">
+            <small>기본 일당을 저장하면 같은 업체의 다른 현장에서도 해당 작업자의 일당을 불러옵니다.</small>
+            <output id="labor-total" aria-live="polite"></output>
+          </div>
+        </section>
+        <section class="panel panel-body expense-grid">
+          <label class="field">메모 (선택)<textarea rows="3" th:field="*{memo}" maxlength="1000"></textarea></label>
+          <label class="field">영수증 사진 (선택)<input type="file" name="receipt" accept="image/jpeg,image/png">
+            <small>JPG·PNG 1장, 최대 10MB. 함께 등록하는 비용에서만 공유됩니다.</small>
+          </label>
+        </section>
+        <div class="form-actions">
+          <span class="help">비용은 미지급으로 등록됩니다. 지급 내역은 장부에서 기록하세요.</span>
+          <a class="button" th:href="${base}">돌아가기</a>
+          <button class="button primary" type="submit" th:disabled="${conflict == true}" th:text="|${kindLabel} 저장|"></button>
+        </div>
+      </th:block>
+    </form>
+  </main>
+</div>
+<script>
+(() => {
+  const form = document.getElementById('expense-form');
+  const partner = document.getElementById('partner');
+  const payee = document.getElementById('payee');
+  function value(input) {
+    const raw = input.value.trim();
+    return /^(?:\d{1,18}|\d{1,3}(?:,\d{3}){1,5})$/.test(raw) ? BigInt(raw.replaceAll(',', '')) : null;
+  }
+  function update() {
+    if (payee) {
+      payee.required = !partner?.value;
+      document.getElementById('payee-label').hidden = !payee.required;
+    }
+    let count = 0, total = 0n, valid = true;
+    for (const row of form.querySelectorAll('.expense-row')) {
+      const selected = row.querySelector('.attend').checked;
+      const rate = row.querySelector('.rate');
+      rate.required = selected;
+      const output = row.querySelector('output');
+      if (!selected) { output.textContent = '미선택'; continue; }
+      count++;
+      const daily = value(rate);
+      const extra = row.querySelector('.extra');
+      const overtime = extra.value.trim() ? value(extra) : 0n;
+      if (!daily || overtime === null) { output.textContent = '금액 확인'; valid = false; continue; }
+      const amount = (row.querySelector('.half').checked ? (daily + 1n) / 2n : daily) + overtime;
+      output.textContent = amount.toLocaleString('ko-KR') + '원';
+      total += amount;
+    }
+    const result = document.getElementById('labor-total');
+    if (result) result.textContent = valid ? '출근 ' + count + '명 · 합계 ' + total.toLocaleString('ko-KR') + '원' : '선택한 작업자의 금액을 확인해 주세요.';
+  }
+  form.addEventListener('input', update);
+  update();
+})();
+</script>
+</body></html>

@@ -44,6 +44,9 @@ class CustomerModificationIntegrationTest {
 
     @AfterEach
     void cleanup() {
+        jdbc.update("DELETE FROM interior_cms.common_item_changes");
+        jdbc.update("DELETE FROM interior_cms.project_history_items");
+        jdbc.update("DELETE FROM interior_cms.project_history");
         jdbc.update("DELETE FROM interior_cms.customer_consultation_items");
         jdbc.update("DELETE FROM interior_cms.consultations");
         jdbc.update("DELETE FROM interior_cms.construction_projects");
@@ -55,6 +58,8 @@ class CustomerModificationIntegrationTest {
     void failedConsultationInsertRollsBackAllChanges() {
         var form = service.requireDetail(1, 1);
         form.setCustomerName("저장되면 안 되는 고객");
+        form.getConsultationItems().getFirst().setContent("실패할 정정");
+        form.setCommonReason("고객 요청 재확인");
         assertThatThrownBy(() -> service.updateCustomer(1, 1, 999, form))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         var current = service.requireDetail(1, 1);
@@ -78,8 +83,10 @@ class CustomerModificationIntegrationTest {
     }
 
     @Test
-    void editsFieldsAndReplacesConsultationsWithoutChangingStatusOrOtherProject() throws Exception {
+    void editsFieldsAndCorrectsConsultationsWithoutChangingStatusOrOtherProject() throws Exception {
         mvc.perform(edit().param("companyId", "2").param("customerId", "2").param("status", "COMPLETED")
+                        .param("commonReason", "고객 요청 확인")
+                        .param("consultationItems[0].id", String.valueOf(service.requireDetail(1, 1).getConsultationItems().getFirst().getId()))
                         .param("consultationItems[0].category", "기타").param("consultationItems[0].customCategory", "방음")
                         .param("consultationItems[0].content", "새 상담"))
                 .andExpect(redirectedUrl("/customers/detail?projectId=1"));
@@ -88,6 +95,10 @@ class CustomerModificationIntegrationTest {
         assertThat(result.getSiteAddress()).isEqualTo("수원 202호");
         assertThat(result.getStatus()).isEqualTo("IN_PROGRESS");
         assertThat(result.getConsultationItems()).singleElement().extracting(CustomerItem.ConsultationItem::getContent).isEqualTo("새 상담");
+        assertThat(jdbc.queryForObject("SELECT content FROM interior_cms.customer_consultation_items", String.class)).isEqualTo("기존 상담");
+        mvc.perform(get("/customers").param("projectId", "1").with(TestStaff.signedIn()))
+                .andExpect(content().string(containsString("기존 상담")))
+                .andExpect(content().string(containsString("고객 요청 확인")));
         assertThat(service.requireDetail(1, 3).getProjectName()).isEqualTo("다른 현장");
         assertThat(service.requireDetail(2, 2).getCustomerName()).isEqualTo("원래 고객");
         assertThat(jdbc.queryForObject("SELECT detail_address FROM interior_cms.construction_projects WHERE id=1", String.class)).isNull();
@@ -95,8 +106,35 @@ class CustomerModificationIntegrationTest {
 
     @Test
     void removingAllConsultationsIsSaved() throws Exception {
-        mvc.perform(edit()).andExpect(status().is3xxRedirection());
+        mvc.perform(edit().param("commonSubmitted", "true").param("commonReason", "중복 기록 제외"))
+                .andExpect(status().is3xxRedirection());
         assertThat(service.requireDetail(1, 1).getConsultationItems()).isEmpty();
+        assertThat(service.commonChanges(1, 1)).singleElement().satisfies(row -> {
+            assertThat(row.original()).contains("기존 상담");
+            assertThat(row.reason()).isEqualTo("중복 기록 제외");
+        });
+    }
+
+    @Test
+    void editingAddressDoesNotRewriteCommonItemsOrCreateRevisions() throws Exception {
+        var original = jdbc.queryForMap("SELECT * FROM interior_cms.customer_consultation_items");
+        mvc.perform(edit().param("commonSubmitted", "true").param("memo", "오후에 연락")
+                        .param("consultationItems[0].id", original.get("id").toString())
+                        .param("consultationItems[0].category", "샷시").param("consultationItems[0].content", "기존 상담"))
+                .andExpect(redirectedUrl("/customers/detail?projectId=1"));
+        assertThat(jdbc.queryForMap("SELECT * FROM interior_cms.customer_consultation_items")).isEqualTo(original);
+        assertThat(service.commonChanges(1, 1)).isEmpty();
+        assertThat(service.requireDetail(1, 3).getMemo()).isEqualTo("오후에 연락");
+    }
+
+    @Test
+    void removingCommonHistoryWithoutReasonOrWithForeignIdIsRejected() throws Exception {
+        mvc.perform(edit().param("commonSubmitted", "true")).andExpect(model().hasErrors());
+        mvc.perform(edit().param("commonSubmitted", "true").param("commonReason", "다른 고객")
+                        .param("consultationItems[0].id", "99999").param("consultationItems[0].category", "전기")
+                        .param("consultationItems[0].content", "다른 항목")).andExpect(model().hasErrors());
+        assertThat(service.requireDetail(1, 1).getConsultationItems()).hasSize(1);
+        assertThat(service.commonChanges(1, 1)).isEmpty();
     }
 
     @Test

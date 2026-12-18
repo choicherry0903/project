@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('사진 용량 초과')}"></head>
+<body><main class="main-content"><section class="panel"><div class="panel-body">
+  <h1>사진 용량을 확인해 주세요</h1>
+  <p>한 장당 10MB, 한 번에 5장까지 총 30MB 이내로 올릴 수 있습니다. 이전 화면에서 파일을 다시 선택해 주세요.</p>
+  <button class="button primary" onclick="history.back()">이전 화면</button>
+  <a class="button" th:href="@{/customers}">고객 목록</a>
+</div></section></main></body></html>

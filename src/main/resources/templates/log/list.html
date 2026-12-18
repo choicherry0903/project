@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('작업일지')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main class="main-content log-page" id="main" th:with="site=@{/customers/{p}(p=${project.id})}">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+        <h1>작업일지</h1>
+      </div>
+      <div class="form-actions">
+        <a class="button" th:href="|${site}/schedules|">공사 일정</a>
+        <a class="button primary" th:href="|${site}/logs/new|">＋ 일지 작성</a>
+      </div>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'logs')}"></nav>
+    <p class="notice" role="status" th:if="${logMessage}" th:text="${logMessage}"></p>
+    <p class="notice error-alert" role="alert" th:if="${logError}" th:text="${logError}"></p>
+    <div class="log-filters">
+      <a th:href="|${site}/logs|" th:attr="aria-current=${!open?'page':null}" th:text="|전체 ${total}|"></a>
+      <a th:href="|${site}/logs?open=true|" th:attr="aria-current=${open?'page':null}" th:text="|미해결 문제 ${pending}|"></a>
+      <span>최근 작업일순</span>
+    </div>
+    <section th:if="${entries.isEmpty()}" class="panel empty-state">
+      <h2 th:text="${open ? '미해결 문제가 없습니다.' : '아직 작성한 작업일지가 없습니다.'}"></h2>
+      <p th:unless="${open}">일정에서 공정을 선택하고 작업 내용과 현장 사진을 남겨 보세요.</p>
+      <a th:if="${open}" class="text-link" th:href="|${site}/logs|">모든 일지 보기</a>
+      <a th:unless="${open}" class="button" th:href="|${site}/logs/new|">첫 일지 작성</a>
+    </section>
+    <article class="panel log-entry" th:each="item : ${entries}" th:id="|log-${item.id}|">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow" th:text="|${item.workDate} · ${item.headcount == null ? '인원 미기록' : item.headcount + '명'}|"></p>
+          <h2 th:text="${item.schedule.type}"></h2>
+        </div>
+        <a class="button compact" th:href="|${site}/logs/${item.id}/edit|">일지 수정</a>
+      </div>
+      <div class="panel-body log-body">
+        <div><h3>작업 내용</h3><p th:text="${item.content}"></p></div>
+        <div th:if="${item.nextPlan != null}"><h3>다음 계획</h3><p th:text="${item.nextPlan}"></p></div>
+        <div class="log-pictures" th:unless="${item.pictures.isEmpty()}">
+          <a th:each="photo : ${item.pictures}" th:href="|${site}/photos/${photo.id}|">
+            <img th:src="|${site}/photos/${photo.id}/thumbnail|" alt="" loading="lazy">
+            <span th:text="${photo.label()}"></span>
+          </a>
+        </div>
+        <section class="log-problem" th:if="${item.hasIssue()}" th:classappend="${item.open() ? 'is-open' : ''}">
+          <h3 th:text="${item.resolved ? '해결 완료' : '미해결 문제'}"></h3>
+          <p th:text="${item.issue}"></p>
+          <div class="log-solution" th:if="${item.resolution != null}">
+            <small th:text="|${item.resolved ? '해결' : '직전 해결'} · ${item.resolvedBy} · ${item.resolvedAt}|"></small>
+            <p th:text="${item.resolution}"></p>
+          </div>
+          <form method="post" th:action="|${site}/logs/${item.id}/status|">
+            <input type="hidden" name="version" th:value="${item.version}">
+            <input type="hidden" name="resolved" th:value="${!item.resolved}">
+            <details th:if="${item.open()}">
+              <summary>해결 내용 입력</summary>
+              <label class="field">해결 내용
+                <textarea name="resolution" rows="2" maxlength="1000" required placeholder="원인과 조치 결과를 기록하세요."></textarea>
+              </label>
+              <button class="button primary compact" type="submit">해결 완료</button>
+            </details>
+            <button th:if="${item.resolved}" class="button compact" type="submit">문제 다시 열기</button>
+          </form>
+        </section>
+        <footer>
+          <small>작성 <b th:text="${item.author}"></b>
+            <span th:if="${item.editor != null}" th:text="| · 최종 변경 ${item.editor}|"></span>
+            <span th:text="| · ${item.updated}|"></span>
+          </small>
+          <a class="text-link" th:if="${financeReady}" th:href="@{/customers/{p}/costs/new(p=${project.id},kind='LABOR',scheduleId=${item.schedule.id},logId=${item.id})}">인건비 등록 →</a>
+          <a class="text-link" th:if="${briefingReady}" th:href="@{/drafts(projectId=${project.id},kind='WORK_LOG',recordId=${item.id})}">일지 요약 →</a>
+          <a class="text-link" th:if="${workReady}" th:href="|${site}/tasks/new|">후속 업무 추가 →</a>
+        </footer>
+      </div>
+    </article>
+  </main>
+</div>
+</body>
+</html>

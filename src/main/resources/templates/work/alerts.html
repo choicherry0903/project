@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('업무 알림')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('alerts')}"></aside>
+  <main id="main" class="main-content work-page">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="${board.day}"></p><h1>업무 알림</h1></div>
+      <a class="button" th:href="@{/home}">업무 홈</a>
+    </header>
+    <div class="notice"><span th:text="|내 업무 기한과 담당 미배정 건을 표시합니다. 접수·상담·견적 발송 또는 회신 후 ${days}일 동안 새 상담이나 회신 기록이 없으면 연락 여부를 확인해 주세요.|"></span></div>
+    <div class="notice" th:if="${careReady}">준공 승인은 관리자에게, 방문과 긴급 A/S는 처리 담당자에게 알립니다. 담당자가 없으면 현장 또는 영업 담당자에게 표시합니다.</div>
+    <section class="panel">
+      <div class="panel-heading">
+        <h2 th:text="|미확인 ${board.unread()}건|"></h2>
+        <span class="work-meta">확인 표시는 내 알림에만 적용됩니다.</span>
+      </div>
+      <div class="work-row work-alert-row" th:each="alert : ${board.alerts}">
+        <span class="work-label" th:classappend="${alert.urgent() ? 'work-urgent' : ''}" th:text="${alert.label}"></span>
+        <div><a class="work-title" th:href="${alert.path}" th:text="${alert.subject}"></a>
+          <span class="work-meta" th:text="${alert.detail}"></span>
+        </div>
+        <form method="post" th:unless="${alert.read()}" th:action="@{/alerts/read}">
+          <input type="hidden" name="key" th:value="${alert.key}">
+          <button class="button compact" type="submit">확인</button>
+        </form>
+        <span th:if="${alert.read()}" class="work-meta">확인함</span>
+      </div>
+      <div th:if="${board.alerts.isEmpty()}" class="empty-state">현재 확인할 알림이 없습니다.</div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

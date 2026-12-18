@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('작업자 관리')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('workers')}"></aside>
+  <main id="main" class="main-content ops-workers">
+    <header class="page-header">
+      <div><p class="eyebrow">시공팀 · 업체 전체</p><h1>작업자 관리</h1></div>
+      <div class="form-actions">
+        <a class="button" th:href="@{/schedule}">공사 일정</a>
+        <a class="button primary" th:href="@{/workers/new}">＋ 협력 작업자 등록</a>
+      </div>
+    </header>
+    <div class="notice" th:if="${message}" role="status" th:text="${message}"></div>
+    <section class="panel">
+      <div class="panel-heading"><h2>협력 작업자</h2><span class="badge" th:text="|${partners.size()}명|"></span></div>
+      <div class="empty-state" th:if="${partners.isEmpty()}">
+        <h3>등록한 협력 작업자가 없습니다.</h3>
+        <p>업체나 개인 작업자를 등록하면 공정별로 배정하고 작업 일정을 확인할 수 있습니다.</p>
+        <a class="button compact" th:href="@{/workers/new}">협력 작업자 등록</a>
+      </div>
+      <div th:each="person : ${partners}" class="ops-person">
+        <div><small th:text="|${person.companyName} · ${person.trade}|"></small>
+          <strong th:text="${person.name}"></strong>
+          <span class="badge" th:unless="${person.active}">배정 중지</span>
+        </div>
+        <span th:text="${person.phone ?: '연락처 미등록'}"></span>
+        <div class="form-actions">
+          <a class="text-link" th:href="@{/schedule(worker=${'P'+person.id})}">작업 일정 →</a>
+          <a class="button compact" th:href="@{/workers/{id}/edit(id=${person.id})}">수정</a>
+        </div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><h2>직원</h2><span class="badge" th:text="|${employees.size()}명|"></span></div>
+      <div th:each="employee : ${employees}" class="ops-person">
+        <strong th:text="${employee.name}"></strong>
+        <span class="work-meta">사내 직원</span>
+        <a class="text-link" th:href="@{/schedule(worker=${'S'+employee.id})}">작업 일정 →</a>
+      </div>
+    </section>
+  </main>
+</div>
+</body></html>

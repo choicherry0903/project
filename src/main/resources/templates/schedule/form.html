@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('공사 일정 편집')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main id="main" class="main-content sched" th:with="base=@{/customers/{p}/schedules(p=${project.id})}">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="|${project.customerName} › ${project.projectName}|"></p>
+        <h1 th:text="${current == null ? '일정 등록' : '일정 수정'}"></h1></div>
+      <a class="button" th:href="${base}">현장 일정</a>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'schedules')}"></nav>
+    <form method="post" th:object="${draft}" th:action="${current == null ? base + '/new' : base + '/' + current.id() + '/edit'}">
+      <input type="hidden" th:if="${current == null}" th:field="*{requestKey}">
+      <input type="hidden" th:if="${current != null}" th:field="*{version}">
+      <div class="notice error" role="alert" th:if="${#fields.hasErrors('*')}">
+        <p th:each="message : ${#fields.globalErrors()}" th:text="${message}"></p>
+        <a class="text-link" target="_blank" rel="noopener" th:href="@{/schedule}">전체 일정 확인 ↗</a>
+      </div>
+      <div class="sched-columns">
+        <section class="panel">
+          <div class="panel-heading"><h2>작업 내용과 시간</h2><span class="help">한국 시각</span></div>
+          <div class="panel-body sched-fields">
+            <label class="field">공정명
+              <input th:field="*{type}" list="trades" maxlength="30" required placeholder="예시 · 철거, 도배, 입주 청소">
+            </label>
+            <datalist id="trades"><option th:each="name : ${categories}" th:value="${name}"></option></datalist>
+            <label class="field">시작 일시<input type="datetime-local" step="any" th:field="*{startsAt}" required></label>
+            <label class="field">종료 일시<input type="datetime-local" step="any" th:field="*{endsAt}" required></label>
+            <label class="field">일정 상태
+              <select th:field="*{status}" required>
+                <option value="PLANNED">예정</option><option value="IN_PROGRESS">진행 중</option>
+                <option value="DELAYED">지연</option><option value="COMPLETED">완료</option>
+              </select>
+            </label>
+            <label class="field">지연 사유 · 지연 시 필수<input th:field="*{delayReason}" maxlength="500"></label>
+            <label class="field">현장 메모 (선택)<textarea th:field="*{notes}" rows="3" maxlength="1000"></textarea></label>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h2>인력 배정</h2><a class="text-link" target="_blank" rel="noopener" th:href="@{/workers}">인력 관리 ↗</a></div>
+          <div class="panel-body sched-fields">
+            <p class="help">다른 현장과 시간이 겹치는 인력은 저장할 수 없습니다. 인력이 미정이면 일정만 먼저 등록하세요.</p>
+            <label class="field">인력 검색<input type="search" id="find-crew" placeholder="이름 또는 업체명"></label>
+            <div class="sched-crew">
+              <label th:each="w : ${people}" th:if="${w.active() or assigned.contains(w.code())}">
+                <input type="checkbox" th:field="*{workers}" th:value="${w.code()}">
+                <span th:text="${w.label()}"></span>
+              </label>
+            </div>
+            <label class="field">팀장 (선택)
+              <select th:field="*{leader}">
+                <option value="">미지정</option>
+                <option th:each="w : ${people}" th:if="${w.active() or w.code().equals(oldLeader)}" th:value="${w.code()}" th:text="${w.label()}"></option>
+              </select>
+            </label>
+            <p class="help">팀장은 배정한 인력 중 한 명을 선택하세요.</p>
+            <button class="button primary" type="submit" th:disabled="${conflict == true}">일정 저장</button>
+          </div>
+        </section>
+      </div>
+    </form>
+    <th:block th:if="${current != null and conflict != true}">
+      <p class="help" th:if="${current.firstLog() != null}">작업일지가 등록된 일정은 취소할 수 없습니다.</p>
+      <details class="panel panel-body" th:unless="${current.firstLog() != null}">
+        <summary>일정 취소</summary>
+        <form method="post" th:action="|${base}/${current.id()}/cancel|">
+          <input type="hidden" name="version" th:value="${draft.version}">
+          <p>저장된 일정을 취소하면 배정 이력은 남고 해당 시간에 다른 현장을 예약할 수 있습니다. 취소는 되돌릴 수 없습니다.</p>
+          <button type="submit" class="button">이 일정 취소 확정</button>
+        </form>
+      </details>
+    </th:block>
+  </main>
+</div>
+<script>
+(() => {
+  const crew = [...document.querySelectorAll('.sched-crew input')];
+  const leader = document.getElementById('leader');
+  function update() {
+    const checked = crew.filter(input => input.checked).map(input => input.value);
+    for (const option of leader.options) option.hidden = !!option.value && !checked.includes(option.value);
+    if (!checked.includes(leader.value)) leader.value = '';
+  }
+  crew.forEach(input => input.addEventListener('change', update));
+  document.getElementById('find-crew').addEventListener('input', event => {
+    const query = event.target.value.trim().toLowerCase();
+    for (const input of crew) input.parentElement.hidden = !input.checked && !input.parentElement.textContent.toLowerCase().includes(query);
+  });
+  const status = document.getElementById('status');
+  const reason = document.getElementById('delayReason');
+  status.addEventListener('change', () => reason.required = status.value === 'DELAYED');
+  reason.required = status.value === 'DELAYED';
+  update();
+})();
+</script>
+</body></html>

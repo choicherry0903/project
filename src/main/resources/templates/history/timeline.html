@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section class="panel project-history" th:fragment="timeline" aria-labelledby="history-title">
+  <div class="panel-heading">
+    <h2 id="history-title">현장 상담 및 단계 이력</h2>
+    <span class="badge" th:text="|${#lists.size(history)}건|">0건</span>
+  </div>
+  <div class="panel-body">
+    <p th:if="${#lists.isEmpty(history)}" class="history-empty">아직 이 현장에 기록된 상담이나 단계 변경이 없습니다.</p>
+    <ol th:unless="${#lists.isEmpty(history)}" class="history-events">
+      <li th:each="event : ${history}" th:classappend="${event.isConsultation() ? 'history-contact' : 'history-stage'}">
+        <div class="history-heading">
+          <span class="history-kind" th:text="${event.isConsultation() ? event.channel() + ' 상담' : '단계 변경'}"></span>
+          <span class="history-meta" th:text="|${event.whenLabel()} · ${event.author()}|"></span>
+          <a th:if="${event.isConsultation()}" class="text-link" th:href="@{/customers/{id}/consultations/{entry}/correct(id=${form.id},entry=${event.id()})}">상담 정정</a>
+        </div>
+        <th:block th:if="${event.isConsultation()}">
+          <div th:replace="~{history/timeline :: items(${event.items()})}"></div>
+          <details th:if="${event.revision() > 0}" class="history-versions">
+            <summary th:text="|정정 ${event.revision()}회 · 원문과 정정 내역|"></summary>
+            <div th:each="version, n : ${event.versions()}" class="history-version">
+              <strong th:text="${n.first ? '원문' : '정정 ' + n.index + '회'}"></strong>
+              <span class="history-meta" th:text="|${version.savedLabel()} 저장 · ${version.author()}|"></span>
+              <p class="history-text" th:unless="${n.first}" th:text="|정정 사유 · ${version.reason()}|"></p>
+              <div class="history-meta" th:text="|${version.whenLabel()} · ${version.channel()} 상담|"></div>
+              <div th:replace="~{history/timeline :: items(${version.items()})}"></div>
+            </div>
+          </details>
+        </th:block>
+        <th:block th:unless="${event.isConsultation()}">
+          <strong class="history-transition" th:text="|${event.beforeStage()} → ${event.afterStage()}|"></strong>
+          <p class="history-text" th:text="${event.reason()}"></p>
+        </th:block>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<dl class="history-items" th:fragment="items(rows)">
+  <div th:each="item : ${rows}">
+    <dt th:text="${item.category == '기타' ? item.customCategory : item.category}"></dt>
+    <dd class="history-text" th:text="${item.content}"></dd>
+  </div>
+</dl>
+</body>
+</html>

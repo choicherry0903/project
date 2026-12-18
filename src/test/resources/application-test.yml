@@ -1,10 +1,28 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:project-list-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:project-list-test-${random.uuid};MODE=PostgreSQL;DB_CLOSE_DELAY=-1
     username: sa
     password: ""
     driver-class-name: org.h2.Driver
   sql:
     init:
       mode: always
-      schema-locations: classpath:test-schema.sql
+      schema-locations:
+        - classpath:test-schema.sql
+        - classpath:db/project-history.sql
+        - classpath:db/common-history.sql
+        - classpath:db/assignments.sql
+        - classpath:db/quick-inquiries.sql
+        - classpath:db/followup-tasks.sql
+        - classpath:site-base.sql
+        - classpath:db/measurements.sql
+        - classpath:db/site-photos.sql
+        - classpath:db/estimate-events.sql
+        - classpath:billing-base.sql
+        - classpath:db/contract-billing.sql
+        - classpath:operations-base.sql
+        - classpath:db/site-operations.sql
+        - classpath:finance-base.sql
+        - classpath:db/finance.sql
+        - classpath:care-base.sql
+        - classpath:db/care.sql

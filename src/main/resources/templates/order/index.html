@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('자재·발주')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main class="main-content order-view" id="main" th:with="root=@{/customers/{p}/orders(p=${project.id})}">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+        <h1>자재·발주</h1></div>
+
+      <div class="form-actions"><a class="button" th:href="|${root}/materials/new|">자재 등록</a>
+        <a class="button primary" th:href="|${root}/new|">＋ 발주 등록</a></div>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'orders')}"></nav>
+
+    <p class="notice" role="status" th:if="${message != null and processedId == null}" th:text="${message}"></p>
+    <div class="order-counts panel">
+      <a href="#orders"><span>현장 발주</span><b th:text="|${orders.size()}건|"></b></a>
+      <a href="#orders"><span>입고 진행</span><b th:text="|${open}건|"></b></a>
+      <a href="#orders" th:classappend="${late > 0 ? 'order-late' : ''}"><span>입고 지연</span><b th:text="|${late}건|"></b></a>
+      <a href="#materials"><span>업체 자재 ↓</span><b th:text="|${catalog.size()}개|"></b></a>
+    </div>
+    <section id="orders" aria-labelledby="order-heading">
+      <div class="order-title"><h2 id="order-heading">현장별 발주 내역</h2>
+        <select id="order-filter" aria-label="발주 상태 필터">
+          <option value="all">전체 상태</option><option value="open">입고 진행</option><option value="late">입고 지연</option>
+          <option value="RECEIVED">입고 완료</option><option value="CANCELLED">취소</option>
+        </select>
+      </div>
+      <div th:if="${orders.isEmpty()}" class="panel empty-state">
+        <h3>아직 이 현장에 발주한 자재가 없습니다.</h3>
+        <p>견적 품목을 불러오거나 직접 입력해 첫 발주를 등록하세요.</p>
+        <a class="button primary" th:href="|${root}/new|">발주 등록</a>
+      </div>
+      <div hidden class="panel empty-state compact-empty" id="no-orders">조건에 맞는 발주가 없습니다.</div>
+      <article class="panel order-card" th:each="o : ${orders}" th:id="|order-${o.id}|"
+               th:attr="data-status=${o.status},data-open=${o.open()},data-late=${o.late}">
+        <th:block th:if="${processedId == o.id}">
+          <div th:if="${warning}" class="notice error-alert" role="alert" th:text="${warning}"></div>
+          <div th:if="${message}" class="notice" role="status" th:text="${message}"></div>
+        </th:block>
+        <div class="panel-heading">
+          <div><small th:text="|발주 #${o.id} · ${o.created} · ${o.author ?: '담당자 미기록'}|"></small>
+            <h3 th:text="${o.supplier}"></h3>
+            <span class="badge" th:text="${o.state()}"></span>
+            <span th:classappend="${o.late ? 'order-late' : ''}" th:text="|${o.late ? '입고 지연' : '입고 예정'} · ${o.expected}|"></span>
+          </div>
+          <div class="order-price"><small>최초 발주액</small><strong th:text="${o.total()}"></strong>
+            <small th:text="|${o.hasReturns() ? '순입고액' : '입고액'} ${o.receivedTotal()}|"></small></div>
+        </div>
+        <p class="order-memo" th:if="${o.memo}" th:text="${o.memo}"></p>
+        <section class="order-product" th:each="i : ${o.items}" th:with="costId=${costLinks[i.id]}">
+          <div class="order-title">
+            <div><b th:text="${i.material.label()}"></b>
+              <small th:text="|구매 단가 ${#numbers.formatInteger(i.cost,1,'COMMA')}원|"></small>
+              <a th:if="${i.estimateId != null}" class="text-link"
+                 th:href="@{/customers/{p}/estimates/{e}(p=${project.id},e=${i.estimateId})}"
+                 th:text="|${i.revision}차 견적 · ${i.sourceName}|"></a>
+              <small th:if="${i.sourceId != null and i.estimateId == null}">원본 견적 품목 조회 불가</small>
+              <a th:if="${costId != null}" class="text-link"
+                 th:href="@{/customers/{p}/costs(p=${project.id})} + '#cost-' + ${costId}">자재원가 보기</a>
+            </div>
+            <strong th:text="${i.amount()}"></strong>
+          </div>
+          <dl class="order-quantities" th:classappend="${i.returned.signum() > 0 ? 'with-returns' : ''}">
+            <div><dt>필요</dt><dd th:text="${i.requiredLabel()}"></dd></div>
+            <div><dt>발주</dt><dd th:text="${i.quantityLabel()}"></dd></div>
+            <div><dt th:text="${i.returned.signum() > 0 ? '순입고' : '입고'}"></dt><dd th:text="${i.receivedLabel()}"></dd></div>
+            <div th:if="${i.returned.signum() > 0}"><dt>반품</dt><dd th:text="${i.returnedLabel()}"></dd></div>
+            <div><dt th:text="${o.status=='CANCELLED' ? '취소' : '미입고'}"></dt><dd th:text="${i.remainingLabel()}"></dd></div>
+          </dl>
+          <small class="order-late" th:if="${i.shortfall() and o.status != 'CANCELLED'}">필요 수량보다 적게 발주했습니다.</small>
+          <details th:if="${o.editable() and i.remaining().signum() > 0}">
+            <summary>품목 입고 기록</summary>
+            <form class="order-action" method="post" th:action="|${root}/${o.id}/receive|">
+              <input type="hidden" name="version" th:value="${o.version}">
+              <input type="hidden" name="itemId" th:value="${i.id}">
+              <label>이번 입고 수량<input name="quantity" type="number" min="0.01" step="0.01" th:max="${i.remainingLabel()}" required></label>
+              <label>메모 (선택)<input name="note" maxlength="500"></label>
+              <button class="button primary" type="submit">입고 기록</button>
+            </form>
+          </details>
+          <details th:if="${costId != null and o.returnable() and i.received.signum() > 0}">
+            <summary>품목 반품</summary>
+            <p class="help">반품분은 순입고 수량과 자재원가에서 차감됩니다. 다시 입고할 물량은 따로 발주하세요.</p>
+            <form class="order-action" method="post" th:action="|${root}/${o.id}/return|">
+              <input type="hidden" name="version" th:value="${o.version}">
+              <input type="hidden" name="itemId" th:value="${i.id}">
+              <label><span th:text="|이번 반품 수량 (최대 ${i.receivedLabel()}${i.material.unit})|"></span>
+                <input name="quantity" type="number" min="0.01" step="0.01" th:max="${i.receivedLabel()}" required>
+              </label>
+              <label>반품 사유<input name="reason" maxlength="500" required></label>
+              <button class="button" type="submit">반품 확정</button>
+            </form>
+          </details>
+        </section>
+        <div class="order-footer">
+          <small th:unless="${o.managed}">이전 발주 기록은 조회만 가능합니다.</small>
+          <div th:if="${o.reason}" th:text="|취소 사유 · ${o.reason}|"></div>
+          <details th:if="${!o.events.isEmpty()}">
+            <summary th:text="|처리 이력 ${o.events.size()}건|"></summary>
+            <div class="order-event" th:each="event : ${o.events}">
+              <b th:text="${event.type == 'CANCEL' ? '취소' : event.name + ' · ' + event.quantity + (event.type == 'RETURN' ? ' 반품' : ' 입고')}"></b>
+              <small th:text="|${event.time} · ${event.actor}|"></small><span th:text="${event.note}"></span>
+            </div>
+          </details>
+          <th:block th:if="${o.editable()}">
+            <details><summary>남은 수량 전체 입고</summary>
+              <form class="order-action" method="post" th:action="|${root}/${o.id}/receive|">
+                <input type="hidden" name="version" th:value="${o.version}">
+                <input type="hidden" name="complete" value="true">
+                <label>전체 입고 메모 (선택)<input name="note" maxlength="500"></label>
+                <button class="button primary" type="submit">모든 잔량 입고 완료</button>
+              </form>
+            </details>
+            <details><summary class="order-late">미입고 수량 취소</summary>
+              <p class="help">이미 입고한 수량과 금액은 그대로 유지됩니다.</p>
+              <form class="order-action" method="post" th:action="|${root}/${o.id}/cancel|">
+                <input type="hidden" name="version" th:value="${o.version}">
+                <label>취소 사유<input name="reason" maxlength="500" required></label>
+                <button class="button" type="submit">잔량 취소 확정</button>
+              </form>
+            </details>
+          </th:block>
+        </div>
+      </article>
+    </section>
+    <section class="panel" id="materials">
+      <div class="panel-heading"><h2>업체 공용 자재</h2><a class="button compact" th:href="|${root}/materials/new|">자재 등록</a></div>
+      <div class="panel-body">
+        <input id="material-search" type="search" aria-label="자재 검색" placeholder="분류, 이름, 코드, 색상 또는 규격으로 검색">
+        <p class="help">업체 내 모든 현장에서 사용하는 자재입니다. 판매 단가와 실제 구매 단가는 별도로 관리합니다.</p>
+        <div th:each="m : ${catalog}" class="order-title order-material">
+          <div><b th:text="${m.label()}"></b>
+            <small th:text="|판매 단가 ${#numbers.formatInteger(m.price,1,'COMMA')}원|"></small></div>
+          <a class="button compact" th:href="@{/customers/{p}/orders/new(p=${project.id},materialId=${m.id})}">발주 등록</a>
+        </div>
+        <div id="no-materials" class="empty-state compact-empty" th:hidden="${!catalog.isEmpty()}">표시할 자재가 없습니다.</div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  document.querySelector('#order-filter').addEventListener('change', e => {
+    const value = e.target.value;
+    const rows = Array.from(document.querySelectorAll('.order-card'));
+    rows.forEach(row => row.hidden = !(value === 'all' || value === row.dataset.status || row.dataset[value] === 'true'));
+    document.querySelector('#no-orders').hidden = !rows.length || rows.some(row => !row.hidden);
+  });
+  document.querySelector('#material-search').addEventListener('input', e => {
+    const term = e.target.value.trim().toLowerCase();
+    const rows = Array.from(document.querySelectorAll('.order-material'));
+    rows.forEach(row => row.hidden = !row.querySelector('b').textContent.toLowerCase().includes(term));
+    document.querySelector('#no-materials').hidden = rows.some(row => !row.hidden);
+  });
+</script>
+</body></html>

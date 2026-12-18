@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('업무 홈')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('home')}"></aside>
+  <main id="main" class="main-content work-page">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="${board.day}"></p><h1>업무 홈</h1></div>
+      <div class="form-actions">
+        <a class="button" th:href="@{/customers/regform}">고객 등록</a>
+        <a class="button primary" th:href="@{/inquiries/new}">＋ 빠른 상담</a>
+      </div>
+    </header>
+    <th:block th:if="${digest!=null}">
+      <section th:replace="~{briefing/home :: digest(${digest})}"></section>
+    </th:block>
+    <div class="work-stats" aria-label="현황별 보기">
+      <a class="work-stat" th:href="@{/home(view='today',mine=${mine})}" th:attr="aria-current=${view=='today'?'true':null}">
+        <span>오늘 할 일</span><strong th:text="${board.today}"></strong><small th:text="${mine ? '내 업무' : '업체 전체'}"></small>
+      </a>
+      <a class="work-stat" th:href="@{/home(view='late',mine=${mine})}" th:classappend="${board.overdue > 0 ? 'work-urgent' : ''}" th:attr="aria-current=${view=='late'?'true':null}">
+        <span>기한 초과</span><strong th:text="${board.overdue}"></strong><small th:text="${mine ? '내 업무' : '업체 전체'}"></small>
+      </a>
+      <a class="work-stat" th:href="@{/home(view='new')}" th:attr="aria-current=${view=='new'?'true':null}">
+        <span>신규 접수</span><strong th:text="${board.incoming.size()}"></strong><small>오늘 · 업체 전체</small>
+      </a>
+      <a class="work-stat" th:href="@{/home(view='unassigned')}" th:attr="aria-current=${view=='unassigned'?'true':null}">
+        <span>담당 미배정</span><strong th:text="${board.unassigned.size()}"></strong><small>상담·현장 전체</small>
+      </a>
+    </div>
+    <th:block th:if="${billingReady}"><section th:replace="~{work/collections :: summary(${board.collections})}"></section></th:block>
+    <section id="construction" class="panel ops-panel" th:if="${operationsReady}" th:with="progress=${board.operations}" aria-label="시공 현황">
+      <div class="ops-overview">
+        <div class="ops-heading"><h2>시공 현황</h2><a class="text-link" th:href="@{/schedule}">전체 일정 →</a></div>
+        <a th:each="group : ${progress.filters()}" th:with="count=${progress.rows(group).size()}"
+           th:href="@{/home(view=${view},mine=${mine},field=${fieldFilter==group?'':group.key})} + '#construction'"
+           th:attr="aria-expanded=${fieldFilter==group}" th:classappend="${group.urgent() and count>0?'work-urgent':''}">
+          <span th:text="${group.label}"></span>
+          <strong th:text="${count}"></strong>
+        </a>
+      </div>
+      <th:block th:if="${fieldFilter!=null}">
+        <div class="collection-hint">
+          <span th:text="${fieldFilter.hint}"></span>
+          <a class="text-link" th:href="@{/home(view=${view},mine=${mine})} + '#construction'">접기</a>
+        </div>
+        <a class="ops-entry" th:each="entry : ${progress.rows(fieldFilter)}" th:href="${entry.path()}">
+          <strong th:text="${entry.site.label()}"></strong><span th:text="${entry.detail}"></span>
+          <span class="text-link">보기 →</span>
+        </a>
+        <div class="empty-state" th:if="${progress.rows(fieldFilter).isEmpty()}">해당하는 현장이 없습니다.</div>
+      </th:block>
+    </section>
+    <section id="care" class="panel ops-panel" th:if="${careReady}" th:with="care=${board.care}" aria-label="준공·A/S 현황">
+      <div class="ops-overview care-overview">
+        <div class="ops-heading"><h2>준공·A/S 현황</h2><a class="text-link" th:href="@{/customers}">현장 찾기 →</a></div>
+        <a th:each="group : ${care.filters()}" th:with="count=${care.rows(group).size()}"
+           th:href="@{/home(view=${view},mine=${mine},care=${careFilter==group?'':group.key})} + '#care'"
+           th:attr="aria-expanded=${careFilter==group}" th:classappend="${group.urgent() and count>0?'work-urgent':''}">
+          <span th:text="${group.label}"></span><strong th:text="${count}"></strong>
+        </a>
+      </div>
+      <th:block th:if="${careFilter!=null}">
+        <div class="collection-hint">
+          <span th:text="${careFilter.hint}"></span>
+          <a class="text-link" th:href="@{/home(view=${view},mine=${mine})} + '#care'">접기</a>
+        </div>
+        <a class="ops-entry" th:each="entry : ${care.rows(careFilter)}" th:href="${entry.path}">
+          <strong th:text="${entry.site.label()}"></strong><span th:text="${entry.detail}"></span>
+          <span class="text-link">보기 →</span>
+        </a>
+        <div class="empty-state" th:if="${care.rows(careFilter).isEmpty()}">해당하는 건이 없습니다.</div>
+      </th:block>
+    </section>
+    <th:block th:if="${financeReady and financeSummary != null}">
+      <section th:replace="~{report/home :: summary(${financeSummary})}"></section>
+    </th:block>
+    <div class="work-columns">
+      <section class="panel work-list" aria-label="업무 및 접수 목록">
+        <div class="panel-heading">
+          <div class="work-tabs" aria-label="업무 보기">
+            <a th:href="@{/home(mine=${mine})}" th:attr="aria-current=${view=='open'?'true':null}">진행 중</a>
+            <a th:href="@{/home(view='today',mine=${mine})}" th:attr="aria-current=${view=='today'?'true':null}">오늘</a>
+            <a th:href="@{/home(view='late',mine=${mine})}" th:attr="aria-current=${view=='late'?'true':null}">기한 초과</a>
+            <a th:href="@{/home(view='done',mine=${mine})}" th:attr="aria-current=${view=='done'?'true':null}">완료</a>
+          </div>
+          <div class="work-scope" th:unless="${view=='new' or view=='unassigned'}">
+            <a th:href="@{/home(view=${view})}" th:attr="aria-current=${!mine?'true':null}">업체 전체</a>
+            <a th:href="@{/home(view=${view},mine=true)}" th:attr="aria-current=${mine?'true':null}">내 업무</a>
+          </div>
+        </div>
+        <div th:if="${view=='new' or view=='unassigned'}" th:with="cases=${view=='new'?board.incoming:board.unassigned}">
+          <h2 class="work-case-heading" th:text="${view=='new' ? '오늘 접수한 상담·현장' : '담당자가 필요한 상담·현장'}"></h2>
+          <div class="work-row work-case" th:each="c : ${cases}">
+            <div><a class="work-title" th:href="${c.path()}" th:text="${c.label()}"></a>
+              <span class="work-meta" th:text="${view=='new'?c.receivedLabel()+' 접수':c.missing()}"></span>
+            </div>
+            <a th:if="${c.open() and !c.missing().isEmpty()}" class="button compact" th:href="${c.assignPath()}">담당 배정</a>
+            <a th:unless="${c.open() and !c.missing().isEmpty()}" class="text-link" th:href="${c.path()}">상세 보기 →</a>
+          </div>
+          <div class="empty-state" th:if="${cases.isEmpty()}" th:text="${view=='new' ? '오늘 접수된 상담이 없습니다.' : '담당자가 모두 배정되었습니다.'}"></div>
+        </div>
+        <th:block th:unless="${view=='new' or view=='unassigned'}">
+          <div class="work-row" th:each="task : ${board.work}">
+            <div class="work-when" th:classappend="${task.overdue() ? 'work-urgent' : ''}">
+              <span class="work-meta" th:text="${task.dueLabel().substring(5,10)}"></span>
+              <strong th:text="${task.dueLabel().substring(11)}"></strong>
+              <span th:if="${task.overdue()}" class="work-past">기한 초과</span>
+            </div>
+            <div class="work-body">
+              <a class="work-title" th:href="${task.returnPath()}" th:text="|${task.customerName} · ${task.projectName ?: '빠른 상담'}|"></a>
+              <span class="work-meta" th:text="|${task.kind} · ${task.assigneeName}|"></span>
+              <p class="work-description" th:if="${task.description != null}" th:text="${task.description}"></p>
+              <small th:if="${task.completed()}" th:text="|${task.completedLabel()} 완료|"></small>
+            </div>
+            <div class="work-tools">
+              <a class="text-link" th:href="@{/tasks/{id}/edit(id=${task.id})}" th:text="${task.completed()?'상세':'수정'}"></a>
+              <form method="post" th:action="@{/tasks/{id}/toggle(id=${task.id})}">
+                <input type="hidden" name="version" th:value="${task.version}">
+                <input type="hidden" name="returnTo" value="home">
+                <input type="hidden" name="view" th:value="${view}">
+                <input type="hidden" name="mine" th:value="${mine}">
+                <button type="submit" class="button compact" th:text="${task.completed()?'재개':'완료'}"></button>
+              </form>
+            </div>
+          </div>
+          <div class="empty-state" th:if="${board.work.isEmpty()}">
+            <h3 th:text="${view=='late' ? '기한을 넘긴 업무가 없습니다.' : '해당하는 업무가 없습니다.'}"></h3>
+            <p>현장이나 상담을 선택해 후속 업무를 등록할 수 있습니다.</p>
+            <a class="button compact" th:href="@{/customers}">고객·현장 찾기</a>
+          </div>
+        </th:block>
+      </section>
+      <section class="panel work-side" aria-labelledby="alert-title">
+        <div class="panel-heading">
+          <h2 id="alert-title">업무 알림</h2>
+          <a th:href="@{/alerts}" class="text-link" th:text="|미확인 ${board.unread()}건 →|"></a>
+        </div>
+        <a class="work-peek" th:each="alert,i : ${board.alerts}" th:if="${i.index < 4 and !alert.read()}" th:href="${alert.path}">
+          <span class="work-label" th:classappend="${alert.urgent() ? 'work-urgent' : ''}" th:text="${alert.label}"></span>
+          <strong th:text="${alert.subject}"></strong>
+          <small class="work-meta" th:text="${alert.detail}"></small>
+        </a>
+        <div th:if="${board.unread()==0}" class="empty-state compact-empty">미확인 알림이 없습니다.</div>
+        <a class="work-all text-link" th:href="@{/alerts}">알림 전체 보기 →</a>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>

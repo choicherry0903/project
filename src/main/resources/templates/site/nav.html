@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"><body>
+<nav class="site-tabs" th:classappend="${careReady ? 'with-care' : (financeReady ? 'with-finance' : (operationsReady ? 'with-operations' : (billingReady ? 'with-billing' : '')))}" aria-label="현장 업무" th:fragment="tabs(site,active)">
+  <a th:href="@{/customers(projectId=${site.id})}" th:attr="aria-current=${active=='overview'?'page':null}">현장 요약</a>
+  <a th:href="@{/customers/{id}/photos(id=${site.id})}" th:attr="aria-current=${active=='photos'?'page':null}">현장 사진</a>
+  <a th:href="@{/customers/{id}/measurements(id=${site.id})}" th:attr="aria-current=${active=='measurements'?'page':null}">실측 정보</a>
+  <a th:href="@{/customers/{id}/estimates(id=${site.id})}" th:attr="aria-current=${active=='estimates'?'page':null}">견적 관리</a>
+  <a th:if="${billingReady}" th:href="@{/customers/{id}/contract(id=${site.id})}" th:attr="aria-current=${active=='contract'?'page':null}">계약 관리</a>
+  <a th:if="${billingReady}" th:href="@{/customers/{id}/payments(id=${site.id})}" th:attr="aria-current=${active=='payments'?'page':null}">수금 관리</a>
+  <a th:if="${operationsReady}" th:href="@{/customers/{id}/schedules(id=${site.id})}" th:attr="aria-current=${active=='schedules'?'page':null}">공사 일정</a>
+  <a th:if="${operationsReady}" th:href="@{/customers/{id}/orders(id=${site.id})}" th:attr="aria-current=${active=='orders'?'page':null}">자재 발주</a>
+  <a th:if="${operationsReady}" th:href="@{/customers/{id}/logs(id=${site.id})}" th:attr="aria-current=${active=='logs'?'page':null}">작업일지</a>
+  <a th:if="${financeReady}" th:href="@{/customers/{id}/costs(id=${site.id})}" th:attr="aria-current=${active=='costs'?'page':null}">원가·수익</a>
+  <a th:if="${careReady}" th:href="@{/customers/{id}/completion(id=${site.id})}" th:attr="aria-current=${active=='completion'?'page':null}">준공 관리</a>
+  <a th:if="${careReady}" th:href="@{/customers/{id}/repairs(id=${site.id})}" th:attr="aria-current=${active=='repairs'?'page':null}">하자·A/S</a>
+</nav>
+</body></html>

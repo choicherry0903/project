@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('실측 정보')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main id="main" class="main-content measure-page" th:with="base=@{/customers/{p}/measurements(p=${project.id})}">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow"><a th:href="@{/customers(projectId=${project.id})}" th:text="|${project.customerName} › ${project.projectName}|"></a></p>
+        <h1>실측 정보</h1>
+      </div>
+      <a class="button" th:href="@{/customers/{p}/estimates/new(p=${project.id})}">견적서 작성 →</a>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'measurements')}"></nav>
+    <p class="notice" role="status" th:if="${savedMessage}" th:text="${savedMessage}"></p>
+    <section class="panel measure-totals" aria-label="최신 실측 합계">
+      <a href="#rooms"><span>실측 공간 ↓</span><strong th:text="|${rooms.size()}곳|"></strong></a>
+      <div><span>벽면</span><strong th:text="|${wall} ㎡|"></strong></div>
+      <div><span>포함한 천장</span><strong th:text="|${ceiling} ㎡|"></strong></div>
+      <div><span>시공 면적 합계</span><strong th:text="|${total} ㎡|"></strong></div>
+    </section>
+    <div class="measure-layout">
+      <form class="panel" id="measurement-form" method="post" th:object="${draft}"
+            th:action="${current == null} ? ${base} : @{/customers/{p}/measurements/{id}/edit(p=${project.id},id=${current.id()})}">
+        <div class="panel-heading">
+          <h2 th:text="${current == null ? '공간 추가' : '실측 수정'}"></h2>
+          <a th:if="${current != null}" class="text-link" th:href="${base}">수정 취소</a>
+        </div>
+        <div class="panel-body measurement-fields">
+          <input th:if="${current == null}" type="hidden" name="requestKey" th:value="*{requestKey}">
+          <input th:if="${current != null}" type="hidden" th:field="*{revision}">
+          <div th:if="${#fields.hasAnyErrors()}" class="notice error-alert" role="alert">
+            <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+            <a th:if="${conflict}" th:href="${base}" target="_blank" rel="noopener" class="text-link">최신 기록 확인 ↗</a>
+          </div>
+          <div class="field">
+            <label for="roomName">공간명</label>
+            <input th:field="*{roomName}" placeholder="예) 거실, 안방, 작은방 1" maxlength="100" required>
+          </div>
+          <fieldset class="measure-mode">
+            <legend class="sr-only">실측 방식</legend>
+            <label><input type="radio" th:field="*{mode}" value="rectangle">가로·세로로 계산</label>
+            <label><input type="radio" th:field="*{mode}" value="direct">둘레 직접 입력</label>
+          </fieldset>
+          <div class="measure-pair" id="rect-fields">
+            <div class="field">
+              <label for="widthM">가로 (m)</label>
+              <input type="number" th:field="*{widthM}" min="0.01" step="0.01" inputmode="decimal" placeholder="4.20">
+            </div>
+            <div class="field">
+              <label for="depthM">세로 (m)</label>
+              <input type="number" th:field="*{depthM}" min="0.01" step="0.01" inputmode="decimal" placeholder="3.60">
+            </div>
+          </div>
+          <div class="field" id="perimeter-field">
+            <label for="perimeter">벽면 둘레 (m)</label>
+            <input type="number" th:field="*{perimeter}" min="0.01" step="0.01" inputmode="decimal" placeholder="15.60">
+          </div>
+          <div class="measure-pair">
+            <div class="field">
+              <label for="height">높이 (m)</label>
+              <input type="number" th:field="*{height}" min="0.01" step="0.01" inputmode="decimal" placeholder="2.40" required>
+            </div>
+            <div class="field">
+              <label for="openingArea">개구부 합계 (㎡)</label>
+              <input type="number" th:field="*{openingArea}" min="0" step="0.01" inputmode="decimal" placeholder="0.00" aria-describedby="opening-help">
+            </div>
+          </div>
+          <p class="help" id="opening-help">문과 창문 등 시공하지 않는 면적을 벽면에서 뺍니다. 비워 두면 0㎡로 계산합니다.</p>
+          <label class="measure-check"><input type="checkbox" th:field="*{includeCeiling}">천장을 시공 면적에 포함</label>
+          <div class="field" id="ceiling-field">
+            <label for="ceilingArea">천장 면적 (㎡) · 둘레 직접 입력 시</label>
+            <input type="number" th:field="*{ceilingArea}" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          </div>
+          <output class="measure-preview" id="preview" aria-live="polite">치수를 입력하면 예상 면적을 표시합니다.</output>
+          <div class="field">
+            <label for="surfaceCondition">특이사항 (선택)</label>
+            <textarea rows="3" maxlength="1000" th:field="*{surfaceCondition}" placeholder="벽면 상태, 보수할 부분, 실측 변경 사유 등"></textarea>
+          </div>
+          <button class="button primary" type="submit" th:disabled="${conflict == true}"
+                  th:text="${current == null ? '실측 저장' : '새 버전으로 저장'}"></button>
+        </div>
+      </form>
+      <section id="rooms" class="panel" aria-labelledby="rooms-heading">
+        <div class="panel-heading"><h2 id="rooms-heading">공간별 최신 실측</h2><span class="badge" th:text="|${rooms.size()}곳|"></span></div>
+        <div class="empty-state compact-empty" th:if="${rooms.isEmpty()}">
+          <h3>저장한 실측 정보가 없습니다</h3>
+          <p>공간을 추가하면 벽면과 천장 면적을 견적서에 불러올 수 있습니다.</p>
+        </div>
+        <article th:each="room : ${rooms}" class="panel-body measure-room" th:with="entry=${room.current()}">
+          <div class="measure-heading">
+            <h3 th:text="${entry.roomName()}"></h3>
+            <span class="badge" th:text="|${entry.revision()}차|"></span>
+            <a class="button compact" th:href="@{/customers/{p}/measurements/{id}/edit(p=${project.id},id=${entry.id()})} + '#measurement-form'">수정</a>
+          </div>
+          <div th:replace="~{measurement/facts :: facts(${entry})}"></div>
+          <details th:unless="${room.earlier().isEmpty()}">
+            <summary th:text="|이전 실측 이력 ${room.earlier().size()}건|"></summary>
+            <div th:each="previous : ${room.earlier()}" class="measure-past">
+              <strong th:text="|${previous.revision()}차 · ${previous.roomName()}|"></strong>
+              <div th:replace="~{measurement/facts :: facts(${previous})}"></div>
+            </div>
+          </details>
+        </article>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+  const form = document.getElementById('measurement-form');
+  const output = document.getElementById('preview');
+  const field = name => form.elements.namedItem(name);
+  function group(id, show) {
+    const container = document.getElementById(id);
+    container.hidden = !show;
+    container.querySelectorAll('input').forEach(input => { input.disabled = !show; });
+  }
+  // 0.01 단위를 정수로 계산해 서버와 같은 반올림을 적용한다.
+  function value(name, optional = false) {
+    const input = field(name);
+    if (optional && !input.value && !input.validity.badInput) return 0n;
+    if (!input.value || !input.validity.valid || input.value.length > 13) return null;
+    const [whole, fraction = ''] = input.value.split('.');
+    if (!/^[0-9]{0,10}$/.test(whole) || !/^[0-9]{0,2}$/.test(fraction)) return null;
+    return BigInt(whole + fraction.padEnd(2, '0'));
+  }
+  const format = number => (number / 100n) + '.' + String(number % 100n).padStart(2, '0');
+  function previewArea() {
+    const rectangle = field('mode').value === 'rectangle';
+    const include = field('includeCeiling').checked;
+    group('rect-fields', rectangle);
+    group('perimeter-field', !rectangle);
+    group('ceiling-field', !rectangle);
+    field('widthM').required = field('depthM').required = rectangle;
+    field('perimeter').required = !rectangle;
+    field('ceilingArea').required = !rectangle && include;
+    field('ceilingArea').min = include ? '0.01' : '0';
+    field('openingArea').setCustomValidity('');
+    const width = value('widthM'), depth = value('depthM'), height = value('height');
+    const opening = value('openingArea', true);
+    let perimeter = value('perimeter'), ceiling = value('ceilingArea', !include);
+    output.textContent = '치수를 입력하면 예상 면적을 표시합니다.';
+    if (rectangle) {
+      if (width === null || depth === null) return;
+      perimeter = (width + depth) * 2n;
+      ceiling = (width * depth + 50n) / 100n;
+    }
+    if ([perimeter, height, opening, ceiling].includes(null)) return;
+    const raw = perimeter * height - opening * 100n;
+    if (raw < 0n) {
+      output.textContent = '개구부 면적이 전체 벽면보다 큽니다.';
+      field('openingArea').setCustomValidity(output.textContent);
+      return;
+    }
+    const wall = (raw + 50n) / 100n;
+    const total = wall + (include ? ceiling : 0n);
+    output.textContent = '둘레 ' + format(perimeter) + ' m · 벽면 ' + format(wall) + ' ㎡' +
+      (include ? ' · 천장 ' + format(ceiling) + ' ㎡' : ' · 천장 제외') + '\n시공 면적 ' + format(total) + ' ㎡';
+  }
+  form.addEventListener('input', previewArea);
+  form.addEventListener('change', previewArea);
+  window.addEventListener('pageshow', previewArea);
+  previewArea();
+</script>
+</body>
+</html>

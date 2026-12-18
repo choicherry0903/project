@@ -1,0 +1,66 @@
+.photo-page { min-width: 0; overflow-wrap: anywhere; }
+.photo-page .page-header { flex-wrap: wrap; gap: 14px; }
+.photo-page .button, .photo-upload summary { cursor: pointer; }
+.photo-page .button:disabled { cursor: not-allowed; }
+.photo-upload summary { color: var(--accent); padding: 16px 22px; font-size: 16px; font-weight: 700; }
+.photo-upload[open] summary { border-bottom: 1px solid var(--line); }
+.photo-upload summary:focus-visible { outline-offset: -4px; }
+.photo-page .form-actions { margin-top: 20px; }
+.photo-page .help, .photo-caption small, .photo-detail figcaption { color: #566c62; }
+.photo-choose, .photo-toolbar, .photo-filters, .photo-title, .photo-detail figcaption, .photo-pages {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+}
+.photo-choose .button { border-color: #a8c8b8; background: #f2f8f5; }
+.photo-choose .button:focus-within { outline: 3px solid #a9cabc; outline-offset: 3px; }
+.photo-count { font-size: 13px; }
+.photo-problem { color: #903c32; }
+.photo-choose .text-link { border: 0; background: transparent; padding: 8px 0; cursor: pointer; }
+.photo-upload .help { margin: 10px 0 14px; }
+.photo-previews { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+.photo-previews img { width: 74px; height: 74px; border-radius: 6px; object-fit: cover; }
+.photo-toolbar, .photo-title, .photo-detail figcaption { justify-content: space-between; }
+.photo-toolbar { margin: 26px 0 14px; }
+.photo-toolbar h2 .badge { margin-left: 6px; }
+.photo-filters select { width: auto; max-width: 210px; }
+.photo-filters .text-link { padding: 10px 3px; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px,100%), 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.photo-tile { display: block; height: 100%; background: white; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.photo-tile:hover { border-color: #86ad9a; box-shadow: 0 4px 16px #183b3110; }
+.photo-tile img { display: block; object-fit: cover; width: 100%; aspect-ratio: 4 / 3; background: #e9eeeb; }
+.photo-caption { display: grid; gap: 7px; padding: 15px; }
+.photo-title { align-items: flex-start; flex-wrap: nowrap; }
+.photo-title strong { font-size: 16px; }
+.photo-title .badge { color: #475853; }
+.photo-title [data-phase="DURING"] { background: #fff3da; color: #795118; }
+.photo-title [data-phase="AFTER"] { background: #def2e5; color: #235840; }
+.photo-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; white-space: pre-wrap; }
+.photo-pages { justify-content: center; margin-top: 20px; }
+.photo-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 34%); gap: 20px; align-items: start; }
+.photo-detail figure { margin: 0; }
+.photo-full { display: block; background: #e9eeeb; cursor: zoom-in; }
+.photo-full img { display: block; width: 100%; max-height: 75vh; object-fit: contain; }
+.photo-detail figcaption { padding: 13px 18px; font-size: 12px; }
+.photo-detail .photo-fields { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (max-width: 1040px) {
+  .photo-detail { grid-template-columns: minmax(0, 1fr); }
+  .photo-page .panel-body, .photo-page .panel-heading { padding: 16px; }
+}
+@media (max-width: 760px) {
+  .photo-page .page-header { flex-direction: row; align-items: center; margin-bottom: 16px; }
+  .photo-page .page-header h1 { font-size: 23px; }
+  .photo-page .site-tabs { margin-bottom: 14px; }
+  .photo-filters { width: 100%; gap: 6px; }
+  .photo-filters select { flex: 1; padding-inline: 6px; font-size: 13px; }
+  .photo-filters .button { padding-inline: 12px; }
+  .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .photo-caption { padding: 10px; gap: 5px; }
+  .photo-title { flex-wrap: wrap; gap: 6px; }
+  .photo-title strong { font-size: 14px; }
+  .photo-caption small { font-size: 11px; }
+  .photo-choose .button { flex: 1; }
+  .photo-count { flex-basis: 65%; }
+  .photo-previews { gap: 5px; }
+  .photo-previews img { width: calc(20% - 4px); height: auto; aspect-ratio: 1; }
+  .photo-upload .button.primary, .photo-detail .button.primary { width: 100%; }
+  .photo-fields { gap: 14px; }
+}

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"><body>
+<th:block th:fragment="heading(title)">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow"><a th:href="@{/customers(projectId=${project.id})}" th:text="|${project.customerName} › ${project.projectName}|"></a></p>
+      <h1 th:text="${title}"></h1>
+    </div>
+    <a class="button" th:href="${base}">수금 현황</a>
+  </header>
+  <nav th:replace="~{site/nav :: tabs(${project},'payments')}"></nav>
+</th:block>
+<div th:fragment="errors" class="notice error" role="alert" th:if="${#fields.hasErrors('*')}">
+  <p th:each="message : ${#fields.globalErrors()}" th:text="${message}"></p>
+  <a th:href="${base}" target="_blank" rel="noopener">최신 수금 현황 열기 ↗</a>
+</div>
+</body></html>

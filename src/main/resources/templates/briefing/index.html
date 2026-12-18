@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('오늘의 업무 브리핑')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('home')}"></aside>
+  <main class="main-content work-page brief-page" id="main">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="${day}"></p><h1>오늘의 업무 브리핑</h1></div>
+      <div class="form-actions">
+        <a class="button" th:href="@{/home}">업무 홈</a>
+        <a class="button" th:if="${financeAdmin}" th:href="@{/finance/analytics}">경영 분석</a>
+        <a class="button primary" th:href="@{/drafts}">문서 초안 작성</a>
+      </div>
+    </header>
+    <section class="brief-advice panel">
+      <div class="brief-lead">
+        <div>
+          <h2 th:text="${digest.recommendation()}"></h2>
+          <p>내 후속 업무와 업체 전체 현장을 함께 살펴봅니다. 한 현장이 여러 항목에 포함될 수 있습니다.</p>
+        </div>
+        <a class="button compact" th:href="@{/schedule}">공사 일정</a>
+      </div>
+      <div class="brief-ai" th:unless="${digest.groups.isEmpty()}">
+        <form method="post" th:action="@{/briefing}" id="brief-assist">
+          <input type="hidden" name="filter" th:value="${filter}">
+          <div><h2>AI 업무 순서 추천</h2>
+            <p>요청하면 전체 브리핑의 항목명과 건수만 AI에 전송합니다.</p>
+            <details><summary>전송 내용 확인</summary><p class="brief-lines" th:text="${digest.counts()}"></p></details>
+          </div>
+          <button class="button compact" type="submit" th:text="${aiText!=null?'다시 추천받기':'AI 추천 받기'}"></button>
+        </form>
+        <p class="brief-failure" role="status" th:if="${unavailable==true}">AI 추천을 불러오지 못했습니다. 아래 업무 기록과 우선순위는 그대로 확인할 수 있습니다.</p>
+        <div class="brief-answer" th:if="${aiText!=null}" role="status">
+          <strong>AI 제안</strong><p class="brief-lines" th:text="${aiText}"></p>
+          <small>업무를 결정하기 전에 아래 원본 기록을 확인하세요.</small>
+        </div>
+      </div>
+    </section>
+    <nav class="brief-filters" id="results" aria-label="브리핑 항목">
+      <a th:href="@{/briefing}+'#results'" th:attr="aria-current=${filter=='all'?'page':null}">전체</a>
+      <a th:href="@{/briefing(filter='risk')}+'#results'" th:attr="aria-current=${filter=='risk'?'page':null}">주의 현장</a>
+      <a th:each="bucket : ${digest.groups}" th:href="@{/briefing(filter=${bucket.topic.key()})}+'#results'"
+         th:attr="aria-current=${filter==bucket.topic.key()?'page':null}">
+        <span th:text="${bucket.topic.label}"></span> <b th:text="${bucket.count()}"></b>
+      </a>
+    </nav>
+    <section class="panel empty-state" th:if="${selected.isEmpty()}">
+      <h2>현재 해당하는 항목이 없습니다.</h2>
+      <a class="text-link" th:if="${filter!='all'}" th:href="@{/briefing}">전체 브리핑 보기 →</a>
+    </section>
+    <section class="panel brief-list" th:each="bucket : ${selected}">
+      <div class="panel-heading">
+        <h2><span th:text="${bucket.topic.label}"></span>
+          <span th:classappend="${bucket.topic.risk?'brief-risk':''}" th:text="|${bucket.count()}건|"></span></h2>
+        <span class="work-meta" th:text="${bucket.topic.suggestion}"></span>
+      </div>
+      <div class="brief-row" th:each="row : ${bucket.rows}">
+        <a class="brief-go" th:href="${row.path}">
+          <strong th:text="${row.subject}"></strong><span th:text="${row.detail}"></span><b>기록 보기 →</b>
+        </a>
+        <div class="brief-actions" th:if="${row.project!=null}">
+          <a th:if="${row.draftPath()!=null}" class="text-link" th:href="${row.draftPath()}">문서 초안</a>
+          <a class="button compact" th:href="@{/customers/{id}/tasks/new(id=${row.project})}">＋ 후속 업무</a>
+        </div>
+      </div>
+    </section>
+    <details class="brief-rules panel">
+      <summary>주의 현장과 업무 선정 기준</summary>
+      <ul>
+        <li>업무 기한은 내 미완료 업무를 기준으로 합니다. 그 외 항목은 보관 고객을 제외한 업체 전체 기준입니다.</li>
+        <li>긴급·기한 초과는 미종결 A/S를 대상으로 합니다. 하자 재발은 최근 90일 안에 이전 접수에서 다시 접수한 현장입니다.</li>
+        <li>장기 미수금은 예정일이 30일 이상 지난 현장입니다. 입금 지연은 1~29일이며, 가장 오래된 미납 회차를 표시합니다.</li>
+        <li>진행 중인 상담·실측 예정·견적 현장에서 견적 발송 후 5일 또는 접수·상담·회신 후 7일간 새 기록이 없으면 표시합니다.</li>
+        <li>공사 지연은 지연 표시 또는 예정 종료 시각이 지난 미완료 공정입니다. 오늘 준공 예정은 마지막 공정 종료일, 일정이 없으면 계약 종료일로 판단합니다.</li>
+        <li th:if="${financeReady}">예산 총액과 현장 원가를 비교합니다. 계약과 공사 원가가 있는 현장에 대해 목표 이익률 미달을 확인하고, 목표가 없는 경우 예상 적자를 표시합니다.</li>
+      </ul>
+    </details>
+  </main>
+</div>
+<script>
+  document.getElementById('brief-assist')?.addEventListener('submit', function () {
+    const button = this.querySelector('button');
+    button.disabled = true;
+    button.textContent = '추천을 준비하고 있습니다…';
+  });
+</script>
+</body></html>

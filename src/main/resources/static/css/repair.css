@@ -1,0 +1,45 @@
+.repair-view { overflow-wrap:anywhere; }
+.repair-view .page-header, .repair-view .panel-heading { flex-wrap:wrap; gap:12px; }
+.repair-view .panel h2, .repair-view .panel h3 { margin:0; font-size:17px; }
+.repair-view .panel h3 { margin:7px 0 4px; }
+.repair-view .form-actions { margin:0 0 20px; }
+.repair-view small, .repair-view .repair-tags, .repair-view .repair-dates { color:var(--muted); font-size:13px; }
+.repair-view .repair-red { font-weight:700; color:#a33c25; }
+.repair-view .repair-tags, .repair-view .repair-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.repair-view .repair-row { padding:19px 24px; border-top:1px solid var(--line); display:grid; gap:24px; grid-template-columns:minmax(0,1fr) 195px; }
+.repair-view .repair-row:hover, .repair-view .repair-row:focus-visible { background:#f4f9f5; }
+.repair-view .repair-row p { margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.repair-view .repair-dates { display:grid; gap:4px; align-content:center; }
+.repair-view .repair-dates b { color:var(--ink); }
+.repair-view .repair-text { white-space:pre-wrap; line-height:1.6; margin:9px 0; }
+.repair-view .repair-summary { border-radius:10px; padding:14px 18px; margin:14px 0; background:#f4f7f3;
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:15px; }
+.repair-view .repair-summary dt { font-size:12px; color:var(--muted); }
+.repair-view .repair-summary dd { margin:3px 0 0; font-weight:650; }
+.repair-view .repair-warranty { padding:18px 24px; }
+.repair-warranty summary { cursor:pointer; font-weight:650; color:var(--accent); }
+.repair-view .repair-warranty-row { margin-top:10px; border-top:1px solid var(--line); padding-top:10px; }
+.repair-view .repair-warranty-row span { display:block; color:var(--accent); font-size:13px; }
+.repair-view .repair-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.repair-view .repair-fields label { display:grid; min-width:0; gap:7px; font-size:14px; font-weight:600; }
+.repair-view .repair-fields input, .repair-view .repair-fields select, .repair-view .repair-fields textarea { min-width:0; max-width:100%; font-weight:400; }
+.repair-view .repair-wide { grid-column:1/-1; }
+.repair-view .repair-gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(125px,1fr)); gap:12px; margin:12px 0; }
+.repair-view .repair-gallery label, .repair-view .repair-gallery a { position:relative; display:block; border:1px solid var(--line);
+  border-radius:10px; overflow:hidden; cursor:pointer; background:white; font-size:13px; }
+.repair-view .repair-gallery label:has(:checked) { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); background:#ecf6ed; }
+.repair-view .repair-gallery input[type=checkbox] { width:21px; height:21px; accent-color:var(--accent); position:absolute; top:6px; left:6px; }
+.repair-view .repair-gallery img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; }
+.repair-view .repair-gallery span { display:block; padding:8px; }
+.repair-view .repair-event { position:relative; border-left:2px solid var(--line); padding:0 0 14px 18px; margin-left:5px; }
+.repair-view .repair-event::before { content:""; width:10px; height:10px; background:var(--accent); border-radius:50%; position:absolute; top:6px; left:-6px; }
+.repair-view .repair-event small { margin-left:6px; }
+.repair-view .repair-event:last-child { padding-bottom:0; }
+@media (max-width:680px) {
+  .repair-view .repair-row, .repair-view .repair-fields { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .repair-view .repair-row, .repair-view .repair-warranty { padding:16px; }
+  .repair-view .repair-summary { grid-template-columns:1fr; gap:9px; }
+  .repair-view .repair-summary div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+  .repair-view .repair-dates { display:flex; flex-wrap:wrap; gap:4px 12px; }
+  .repair-view .repair-event small { display:block; margin-left:0; }
+}

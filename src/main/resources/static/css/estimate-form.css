@@ -1,0 +1,52 @@
+.estimate-draft { overflow-wrap: anywhere; }
+.estimate-draft button:not(:disabled) { cursor: pointer; }
+.estimate-draft .notice ul { margin: 0; padding-left: 18px; }
+.estimate-draft input:focus, .estimate-draft select:focus, .estimate-draft textarea:focus { border-color: var(--accent); }
+.estimate-measure { display: flex; gap: 12px; align-items: end; background: #f3f7f3; margin-bottom: 14px; padding: 16px; border-radius: 10px; }
+.estimate-measure .field { flex: 1; }
+.estimate-line {
+  padding: 16px 0;
+  border: 0;
+  border-block-start: 1px solid var(--line);
+  margin: 0;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 1.2fr 2fr .72fr 1fr 1.25fr 1.2fr auto;
+  gap: 10px;
+  align-items: end;
+}
+.estimate-line label:not([hidden]), .estimate-amount {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.estimate-line input { font-weight: 400; font-size: 14px; padding-inline: 10px; }
+.estimate-draft [inputmode], .estimate-amount, .estimate-sums dd { text-align: right; font-variant-numeric: tabular-nums; }
+.estimate-amount output { min-height: 46px; display: grid; align-items: center; font-size: 14px; }
+.estimate-free { grid-column: 1 / -1; }
+.estimate-remove { min-height: 46px; color: #8a483c; }
+.estimate-draft #row-event:empty { display: none; }
+.estimate-draft #append-row { background: none; border: none; padding: 8px 0; }
+.estimate-money-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 28px; }
+.estimate-sums { margin: 0; padding: 14px 22px; background: #f3f7f3; border-radius: 10px; }
+.estimate-sums > div { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding-block: 7px; }
+.estimate-sums dt { margin: 0; white-space: nowrap; }
+.estimate-sums dd { color: var(--ink); font-weight: 600; }
+.estimate-sums > div:last-child { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 14px; }
+.estimate-sums > div:last-child dt { font-weight: 700; color: var(--ink); }
+.estimate-sums > div:last-child dd { font-size: 22px; color: var(--accent); letter-spacing: -.5px; }
+@media (max-width: 1190px) {
+  .estimate-line { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .estimate-name { grid-column: span 2; }
+  .estimate-remove { justify-self: end; }
+}
+@media (max-width: 760px) {
+  .estimate-measure { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .estimate-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .estimate-name { grid-column: 1 / -1; grid-row: 2; }
+  .estimate-amount { text-align: left; }
+  .estimate-money-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .estimate-draft .panel-heading { flex-wrap: wrap; }
+}

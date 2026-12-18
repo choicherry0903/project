@@ -1,6 +1,7 @@
 package com.roofandwall.interior;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -37,6 +38,9 @@ class CustomerListIntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @BeforeEach
+    void staff() { TestStaff.insertActive(jdbc); }
+
     @Test
     void readsJoinedProjectsNewestFirstAndEscapesCustomerInput() throws Exception {
         insertFixture(1, 1, false, "첫 번째 현장", "기존 고객", "서울 마포구", null, "CONSULTATION");
@@ -53,6 +57,41 @@ class CustomerListIntegrationTest {
         assertThat(html).contains("&lt;script&gt;alert(1)&lt;/script&gt;").doesNotContain("<script>alert(1)</script>");
         assertThat(html).doesNotContain("등록된 현장이 없습니다");
         assertThat(html).contains("href=\"/customers/detail?projectId=2\"");
+    }
+
+    @Test
+    void searchesByPhoneAddressAndNameAndRetainsFiltersOnMobileAndInTable() throws Exception {
+        insertFixture(101, 1, false, "마포 아파트", "김상담", "서울 마포대로", "301호", "ESTIMATING");
+        insertFixture(102, 1, false, "다른 현장", "다른 이름", "부산", null, "CONSULTATION");
+        insertFixture(103, 2, false, "다른 업체", "김상담", "서울 마포대로", "301호", "ESTIMATING");
+        insertFixture(104, 1, true, "보관 현장", "김상담", "서울 마포대로", "301호", "ESTIMATING");
+        for (String query : new String[]{"김상담", "마포 아파트", "마포대로 301호", "5678", "01012345678", "010-1234"}) {
+            mvc.perform(get("/customers").with(TestStaff.signedIn()).param("q", query)
+                            .param("status", "ESTIMATING").param("projectId", "101"))
+                    .andExpect(status().isOk()).andExpect(model().attribute("result", hasSize(1)))
+                    .andExpect(content().string(containsString("마포 아파트")))
+                    .andExpect(content().string(containsString("검색 결과로")));
+        }
+        mvc.perform(get("/customers").with(TestStaff.signedIn()).param("view", "table").param("q", "301호"))
+                .andExpect(model().attribute("result", hasSize(1)))
+                .andExpect(content().string(containsString("project-row")));
+        mvc.perform(get("/customers").with(TestStaff.signedIn()).param("q", "%"))
+                .andExpect(model().attribute("result", hasSize(0)))
+                .andExpect(content().string(containsString("일치하는 현장이 없습니다")));
+        for (String id : new String[]{"103", "104", "105"})
+            mvc.perform(get("/customers").with(TestStaff.signedIn()).param("projectId", id))
+                    .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void holdFilterIsSeparateFromTheUnderlyingStage() throws Exception {
+        insertFixture(1, 1, false, "실측 보류", "고객", "서울", null, "SURVEY_SCHEDULED");
+        jdbc.update("UPDATE interior_cms.construction_projects SET on_hold = TRUE, hold_reason = '일정 조정' WHERE id=1");
+        mvc.perform(get("/customers").with(TestStaff.signedIn()).param("status", "ON_HOLD"))
+                .andExpect(model().attribute("result", hasSize(1)))
+                .andExpect(content().string(containsString("일정 조정")));
+        mvc.perform(get("/customers").with(TestStaff.signedIn()).param("status", "SURVEY_SCHEDULED"))
+                .andExpect(model().attribute("result", hasSize(0)));
     }
 
     @Test

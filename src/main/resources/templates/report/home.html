@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"><body>
+<section class="panel report-home" th:fragment="summary(data)" th:if="${financeReady and data != null}" aria-label="경영 현황">
+  <div class="panel-heading"><h2 th:text="|${data.month.monthValue}월 경영 현황|"></h2>
+    <div class="form-actions">
+      <a class="text-link" th:if="${financeAdmin and careReady}" th:href="@{/finance/analytics(month=${data.month})}">경영 분석 →</a>
+      <a class="text-link" th:href="@{/finance(month=${data.month})}">현장별 손익 보기 →</a>
+    </div>
+  </div>
+  <div class="report-values">
+    <div><span>계약 순증액</span><strong th:text="|${#numbers.formatInteger(data.contracted(),1,'COMMA')}원|"></strong></div>
+    <div><span>수금 순액</span><strong th:text="|${#numbers.formatInteger(data.receipts,1,'COMMA')}원|"></strong></div>
+    <div><span>지급액</span><strong th:text="|${#numbers.formatInteger(data.payments,1,'COMMA')}원|"></strong></div>
+    <div><span>현재 미지급금</span><strong th:text="|${#numbers.formatInteger(data.payable,1,'COMMA')}원|"></strong></div>
+  </div>
+</section>
+</body></html>

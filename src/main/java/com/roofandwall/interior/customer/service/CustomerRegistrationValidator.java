@@ -5,12 +5,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 
-import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 
 @Component
 public class CustomerRegistrationValidator implements Validator {
-    private static final Set<String> CATEGORIES = Set.of("샷시", "철거", "확장",
+    public static final List<String> CATEGORIES = List.of("샷시", "철거", "확장",
             "설비 (난방, 상수도, 하수도, A/C)", "목공", "욕실", "타일", "전기",
             "필름, 현관철물", "도배", "바닥재", "가구", "탄성코트", "기타");
 
@@ -33,6 +33,14 @@ public class CustomerRegistrationValidator implements Validator {
         check(errors, "customerPhone", form.getCustomerPhone(), 15, "연락처");
         check(errors, "projectName", form.getProjectName(), 100, "현장명");
         check(errors, "siteAddress", form.getSiteAddress(), 200, "현장 주소");
+        if (form.getMemo() != null && form.getMemo().length() > 2000)
+            errors.rejectValue("memo", "length", "고객 공통 메모는 2,000자 이내로 입력해 주세요.");
+        if (form.getCommonReason() != null && form.getCommonReason().length() > 500)
+            errors.rejectValue("commonReason", "length", "변경 사유는 500자 이내로 입력해 주세요.");
+        validateConsultations(form, errors);
+    }
+
+    public void validateConsultations(CustomerItem form, Errors errors) {
         if (form.getConsultationItems() == null || form.getConsultationItems().size() > 100) {
             errors.reject("rows", "상담 내용은 최대 100행까지 입력할 수 있습니다.");
             return;

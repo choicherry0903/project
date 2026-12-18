@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('하자·A/S 처리')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main class="main-content repair-view" id="main" th:with="site=@{/customers/{p}(p=${project.id})},base=|${site}/repairs|,creating=${entry==null}">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+        <h1 th:text="${creating ? (prior==null ? '하자·A/S 접수' : '하자 재접수') : '하자·A/S #'+entry.id}"></h1></div>
+      <div class="repair-actions">
+        <a class="button" th:href="${base}">접수 목록</a>
+        <a class="button" th:if="${briefingReady and !creating and entry.managed}"
+           th:href="@{/drafts(projectId=${project.id},kind='REPAIR',recordId=${entry.id})}">안내문 초안</a>
+        <a class="button" th:if="${!creating and financeReady and entry.managed}"
+           th:href="|${base}/${entry.id}/finance|">비용·수금 관리</a>
+        <a class="button primary" th:if="${canRepeat==true}" th:href="|${base}/new?previousId=${entry.id}|">같은 하자 재접수</a>
+      </div>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'repairs')}"></nav>
+    <p th:if="${repairMessage}" th:text="${repairMessage}" class="notice" role="status"></p>
+    <div class="notice" th:if="${prior!=null}">
+      <a class="text-link" th:href="|${base}/${prior.id}|" th:text="|이전 접수 #${prior.id} · ${prior.receivedDate}|"></a>
+      <p th:text="${prior.symptom}"></p>이전 기록은 유지됩니다. 이번 증상과 접수일을 새로 입력하세요.
+    </div>
+    <section class="panel" th:unless="${creating}">
+      <div class="panel-heading">
+        <div class="repair-tags">
+          <span class="badge" th:text="${entry.state()}"></span>
+          <span class="repair-red" th:if="${entry.urgency=='URGENT'}">긴급</span>
+          <span th:text="|${entry.receivedDate} 접수 · ${entry.charge()}|"></span>
+        </div>
+        <a th:if="${entry.previousId!=null}" class="text-link" th:href="|${base}/${entry.previousId}|" th:text="|이전 접수 #${entry.previousId}|"></a>
+      </div>
+      <div class="panel-body">
+        <h2 th:text="|${entry.category ?: '유형 미기록'} · ${entry.location ?: '위치 미기록'}|"></h2>
+        <p class="repair-text" th:text="${entry.symptom}"></p>
+        <dl class="repair-summary">
+          <div><dt>담당자</dt><dd th:text="${entry.assignee ?: '미배정'}"></dd></div>
+          <div><dt>방문 예정</dt><dd th:text="${entry.visitLabel()}"></dd></div>
+          <div th:classappend="${entry.late ? 'repair-red' : ''}"><dt th:text="${entry.late ? '처리 기한 초과' : '처리 기한'}"></dt>
+            <dd th:text="${entry.dueDate ?: '미정'}"></dd></div>
+          <div th:if="${entry.confirmedAt!=null}"><dt>고객 확인</dt><dd th:text="${entry.confirmedLabel()}"></dd></div>
+          <div th:if="${entry.closedAt!=null}"><dt>종결</dt><dd th:text="${entry.closedLabel()}"></dd></div>
+        </dl>
+        <p th:if="${entry.resolution!=null}" class="repair-text" th:text="|처리 결과 · ${entry.resolution}|"></p>
+        <div class="repair-gallery" th:unless="${linked.isEmpty()}">
+          <a th:each="pic : ${linked}" th:href="|${site}/photos/${pic.id}|" target="_blank" rel="noopener">
+            <img th:src="|${site}/photos/${pic.id}/thumbnail|" alt="" loading="lazy">
+            <span th:text="${pic.label()}"></span>
+          </a>
+        </div>
+        <div class="repair-actions" th:unless="${recurrences.isEmpty()}">
+          <a th:each="child : ${recurrences}" class="text-link" th:href="|${base}/${child.id}|"
+             th:text="|재접수 #${child.id} · ${child.state()}|"></a>
+        </div>
+        <p class="help" th:unless="${entry.managed}">이전 접수 내역은 조회만 가능합니다.</p>
+      </div>
+    </section>
+
+    <details class="panel repair-warranty">
+      <summary th:text="|공정별 보증 확인 · ${warranties.size()}건|"></summary>
+      <p class="help">보증 기간과 조건을 확인하고 유상·무상을 직접 판정하세요. 준공 전에도 접수할 수 있습니다.</p>
+      <p th:if="${warranties.isEmpty()}">등록된 준공 보증이 없습니다.</p>
+      <div class="repair-warranty-row" th:each="w : ${warranties}">
+        <b th:text="|${w.process} · ${w.start} ~ ${w.end}|"></b>
+        <span th:if="${!creating}" th:text="${w.covers(entry.receivedDate) ? '접수일 기준 기간 내' : '접수일 기준 기간 외'}"></span>
+        <p class="repair-text" th:if="${w.terms}" th:text="${w.terms}"></p>
+      </div>
+    </details>
+
+    <form method="post" th:object="${repairForm}" th:action="${creating ? base+'/new' : base+'/'+entry.id+'/update'}">
+      <div class="notice error-alert" role="alert" th:if="${#fields.hasAnyErrors()}">
+        <p th:each="problem : ${#fields.allErrors()}" th:text="${problem}"></p>
+        <a class="text-link" th:if="${conflict==true}" target="_blank" rel="noopener"
+           th:href="${creating ? base : base+'/'+entry.id}">최신 기록 확인 ↗</a>
+      </div>
+      <th:block th:if="${creating or entry.editable() or conflict==true}">
+        <section class="panel" th:if="${creating}">
+          <input type="hidden" th:field="*{requestKey}">
+          <input type="hidden" th:field="*{previousId}">
+          <div class="panel-heading"><h2>접수 정보</h2></div>
+          <div class="panel-body repair-fields">
+            <label>접수일<input type="date" th:field="*{receivedDate}" th:max="${today}"
+                   th:min="${prior?.closedAt?.toLocalDate()}" required></label>
+            <label>하자 유형<input th:field="*{category}" list="repair-types" maxlength="50" placeholder="유형을 선택하거나 직접 입력" required></label>
+            <datalist id="repair-types"><option>들뜸</option><option>갈라짐</option><option>오염</option><option>누수</option><option>마감 불량</option></datalist>
+            <label class="repair-wide">위치<input th:field="*{location}" maxlength="200" placeholder="예) 안방 창가 오른쪽 벽" required></label>
+            <label class="repair-wide">증상<textarea th:field="*{symptom}" maxlength="2000" rows="4" placeholder="발생 시점, 범위와 고객 요청을 기록하세요." required></textarea></label>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h2 th:text="${creating ? '담당과 처리 계획' : '처리 기록 추가'}"></h2></div>
+          <div class="panel-body">
+            <p class="help">담당자와 방문 일시를 정하면 접수 단계가 자동으로 갱신됩니다. 일시는 한국 시각 기준입니다.</p>
+            <div class="repair-fields">
+              <th:block th:unless="${creating}">
+                <input type="hidden" th:field="*{version}">
+                <label class="repair-wide">처리 단계
+                  <select th:field="*{status}" required th:disabled="${conflict==true}">
+                    <option th:if="${conflict==true and repairForm.status!=null and states.containsKey(repairForm.status)}"
+                            th:value="*{status}" th:text="|${states.get(repairForm.status)} (미저장)|"></option>
+                    <th:block th:unless="${conflict==true}">
+                      <option th:each="code : ${entry.choices()}" th:value="${code}" th:text="${states.get(code)}"></option>
+                    </th:block>
+                  </select>
+                </label>
+              </th:block>
+              <label>긴급도<select th:field="*{urgency}"><option value="NORMAL">일반</option><option value="URGENT">긴급</option></select></label>
+              <label>처리 기한<input type="date" th:field="*{dueDate}" required></label>
+              <label>담당자<select th:field="*{assigneeId}">
+                <option value="">미배정</option><option th:each="a : ${employees}" th:value="${a.id}" th:text="${a.name}"></option>
+              </select></label>
+              <label>방문 예정 일시<input type="datetime-local" th:field="*{visitAt}"></label>
+              <label class="repair-wide">비용 구분<select th:field="*{chargeType}" required>
+                <option value="REVIEW">검토 중</option><option value="FREE">무상</option><option value="PAID">유상</option>
+              </select></label>
+              <th:block th:unless="${creating}">
+                <label class="repair-wide">처리 결과<textarea th:field="*{resolution}" rows="3" maxlength="2000" placeholder="처리 완료 시 조치 내용과 결과를 남기세요."></textarea></label>
+                <label class="repair-wide">처리 메모<textarea th:field="*{note}" rows="3" maxlength="1500" placeholder="방문 결과 또는 고객 확인 방법과 내용을 남기세요."></textarea></label>
+                <small class="repair-wide" id="repair-guidance" role="status">처리 완료 후 고객 확인을 기록하고 유상·무상을 판정하면 종결할 수 있습니다.</small>
+              </th:block>
+            </div>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h2>현장 사진 연결</h2>
+            <a class="text-link" th:href="|${site}/photos|" target="_blank" rel="noopener">현장 사진 등록 ↗</a></div>
+          <div class="panel-body">
+            <p class="help">관련 사진을 선택하세요. 새로 올린 사진은 접수 내용을 저장한 후 다시 열어 연결할 수 있습니다.</p>
+            <div class="repair-gallery">
+              <label th:each="pic : ${pictures}">
+                <input type="checkbox" th:field="*{photoIds}" th:value="${pic.id}">
+                <img th:src="|${site}/photos/${pic.id}/thumbnail|" loading="lazy" alt="">
+                <span th:text="${pic.label()}"></span>
+              </label>
+            </div>
+          </div>
+        </section>
+        <div class="form-actions">
+          <a class="button" th:href="${base}">접수 목록</a>
+          <button type="submit" class="button primary" th:disabled="${conflict==true}"
+                  th:text="${creating ? '접수하기' : '처리 이력 저장'}"></button>
+        </div>
+      </th:block>
+    </form>
+    <section class="panel" th:unless="${creating}">
+      <div class="panel-heading"><h2>처리 이력</h2><small>최근 기록부터 표시</small></div>
+      <div class="panel-body">
+        <p th:if="${events.isEmpty()}">이력이 없습니다.</p>
+        <article class="repair-event" th:each="e : ${events}">
+          <b th:text="${e.state}"></b> <small th:text="|${e.time} · ${e.actor}|"></small>
+          <p class="repair-text" th:text="${e.note}"></p>
+        </article>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  const stage = document.querySelector('#status');
+  if (stage) {
+    const initial = stage.value;
+    const guide = document.querySelector('#repair-guidance');
+    const hints = {
+      SCHEDULED: '방문 담당자와 예정 일시를 지정하세요.',
+      RESOLVED: '처리 결과를 남기세요. 다음 단계에서 고객 확인을 기록합니다.',
+      CONFIRMED: '고객 확인으로 변경할 때는 확인 방법과 내용을 처리 메모에 입력하세요.',
+      CLOSED: '유상·무상 구분을 확인하세요. 종결하면 처리 이력을 수정할 수 없습니다.'
+    };
+    function showGuide() {
+      guide.textContent = hints[stage.value] || '담당자나 처리 계획을 변경하고 메모를 남길 수 있습니다.';
+      document.querySelector('#note').required = stage.value === 'CONFIRMED' && initial !== 'CONFIRMED';
+      document.querySelector('#resolution').required = ['RESOLVED','CONFIRMED','CLOSED'].includes(stage.value);
+    }
+    stage.addEventListener('change', showGuide);
+    showGuide();
+  }
+</script>
+</body></html>

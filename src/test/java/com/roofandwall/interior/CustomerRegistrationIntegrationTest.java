@@ -1,5 +1,6 @@
 package com.roofandwall.interior;
 
+import com.roofandwall.interior.auth.service.StaffPrincipal;
 import com.roofandwall.interior.customer.dto.CustomerItem;
 import com.roofandwall.interior.customer.service.CustomerQueryService;
 import org.junit.jupiter.api.AfterEach;
@@ -10,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestExecutionListeners;
 import org.springframework.test.context.support.DependencyInjectionTestExecutionListener;
@@ -17,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -24,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -35,6 +39,7 @@ class CustomerRegistrationIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired CustomerQueryService service;
+    @Autowired com.roofandwall.interior.history.ProjectHistoryService history;
 
     @BeforeEach
     void setup() {
@@ -48,8 +53,12 @@ class CustomerRegistrationIntegrationTest {
 
     @AfterEach
     void cleanup() {
+        jdbc.update("DELETE FROM interior_cms.common_item_changes");
+        jdbc.update("DELETE FROM interior_cms.project_history_items");
+        jdbc.update("DELETE FROM interior_cms.project_history");
         jdbc.update("DELETE FROM interior_cms.customer_consultation_items");
         jdbc.update("DELETE FROM interior_cms.consultations");
+        jdbc.update("DELETE FROM interior_cms.quick_inquiries");
         jdbc.update("DELETE FROM interior_cms.construction_projects");
         jdbc.update("DELETE FROM interior_cms.customers");
         jdbc.update("DELETE FROM interior_cms.staff_accounts");
@@ -70,7 +79,12 @@ class CustomerRegistrationIntegrationTest {
         assertThat(project.get("status")).isEqualTo("CONSULTATION");
         assertThat(project.get("name")).isEqualTo("새 현장");
         long customerId = ((Number) project.get("customer_id")).longValue();
-        var items = service.findConsultationItems(1, customerId);
+        long projectId = ((Number) project.get("id")).longValue();
+        var entries = history.timeline(1, projectId);
+        assertThat(entries).hasSize(1);
+        var items = entries.getFirst().items();
+        assertThat(service.findConsultationItems(1, customerId)).isEmpty();
+        assertThat(history.timeline(2, projectId)).isEmpty();
         assertThat(items).hasSize(2);
         assertThat(items.get(0).getCategory()).isEqualTo("샷시");
         assertThat(items.get(0).getContent()).isEqualTo("창호 교체");
@@ -90,22 +104,68 @@ class CustomerRegistrationIntegrationTest {
         }
         assertThat(count("customers")).isEqualTo(1);
         assertThat(count("construction_projects")).isEqualTo(1);
-        assertThat(count("customer_consultation_items")).isEqualTo(1);
+        assertThat(count("project_history_items")).isEqualTo(1);
+        assertThat(count("customer_consultation_items")).isZero();
+    }
+
+    @Test
+    void keepsChangedConsultationAndNewCustomerNameWhenAnOldFormIsReused() throws Exception {
+        String key = UUID.randomUUID().toString();
+        mvc.perform(request(key).param("consultationItems[0].category","타일")
+                        .param("consultationItems[0].content","기존 상담"))
+                .andExpect(redirectedUrl("/customers"));
+        var changed = mvc.perform(request(key).param("consultationItems[0].category","타일")
+                        .param("consultationItems[0].content","추가 요청"))
+                .andExpect(status().isOk()).andExpect(model().hasErrors())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(changed).contains("이번 입력은 저장되지 않았습니다","추가 요청");
+        mvc.perform(request(key).with(r -> {
+                    r.setParameter("customerName","다른 사람");
+                    r.setParameter("customerPhone","010-8765-4321");
+                    return r;
+                })).andExpect(model().hasErrors());
+        assertThat(count("customers")).isOne();
+        assertThat(jdbc.queryForObject("SELECT content FROM interior_cms.project_history_items",String.class))
+                .isEqualTo("기존 상담");
     }
 
     @Test
     void simultaneousRequestsAreAlsoDeduplicated() throws Exception {
         String key = UUID.randomUUID().toString();
-        var start = new CountDownLatch(1);
-        try (var executor = Executors.newFixedThreadPool(2)) {
-            var first = executor.submit(() -> { start.await(); return mvc.perform(request(key)).andReturn().getResponse(); });
-            var second = executor.submit(() -> { start.await(); return mvc.perform(request(key)).andReturn().getResponse(); });
-            start.countDown();
-            assertThat(first.get(10, TimeUnit.SECONDS).getRedirectedUrl()).isEqualTo("/customers");
-            assertThat(second.get(10, TimeUnit.SECONDS).getRedirectedUrl()).isEqualTo("/customers");
-        }
+        assertThat(submitTogether(request(key), request(key))).extracting(MockHttpServletResponse::getRedirectedUrl)
+                .containsExactly("/customers", "/customers");
         assertThat(count("customers")).isEqualTo(1);
         assertThat(count("construction_projects")).isEqualTo(1);
+    }
+
+    @Test
+    void competingFirstContactsPreserveTheDuplicateCustomerChoice() throws Exception {
+        jdbc.update("""
+                INSERT INTO interior_cms.staff_accounts
+                (id, company_id, username, password_hash, display_name, role, active)
+                VALUES (2, 1, 'other-office', 'unused', '동료', 'OFFICE', TRUE)
+                """);
+        var colleague = user(new StaffPrincipal(2, 1, "other-office", "unused", "동료", "OFFICE", true));
+        var quick = post("/inquiries/new").with(colleague).with(csrf())
+                .param("requestKey",UUID.randomUUID().toString())
+                .param("customerPhone","01012345678").param("customerName","빠른 상담 고객");
+        var responses = submitTogether(request(UUID.randomUUID().toString()), quick);
+        assertThat(responses).extracting(MockHttpServletResponse::getStatus).containsExactlyInAnyOrder(200,302);
+        var choice = responses.stream().filter(r -> r.getStatus()==200).findFirst().orElseThrow();
+        assertThat(choice.getContentAsString(StandardCharsets.UTF_8)).contains("별도","01012345678");
+        assertThat(count("customers")).isOne();
+        assertThat(count("construction_projects")+count("quick_inquiries")).isOne();
+    }
+
+    private List<MockHttpServletResponse> submitTogether(MockHttpServletRequestBuilder a,
+                                                         MockHttpServletRequestBuilder b) throws Exception {
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> { start.await(); return mvc.perform(a).andReturn().getResponse(); });
+            var second = executor.submit(() -> { start.await(); return mvc.perform(b).andReturn().getResponse(); });
+            start.countDown();
+            return List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
+        }
     }
 
     @Test
@@ -157,13 +217,24 @@ class CustomerRegistrationIntegrationTest {
 
     @Test
     void databaseFailurePreservesInputAndAllowsRetry() throws Exception {
-        jdbc.update("DELETE FROM interior_cms.staff_accounts");
-        mvc.perform(request(UUID.randomUUID().toString())
-                        .param("consultationItems[0].category", "샷시")
-                        .param("consultationItems[0].content", "복원할 상담"))
-                .andExpect(status().isOk()).andExpect(model().hasErrors())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("복원할 상담")));
-        assertThat(count("customers")).isZero();
+        // 활성 직원으로 로그인한 상태에서 H2의 마지막 상담 항목 저장만 실패시킨다.
+        String key = UUID.randomUUID().toString();
+        jdbc.execute("ALTER TABLE interior_cms.project_history_items ADD CONSTRAINT test_reject_item CHECK (content <> '복원할 상담')");
+        try {
+            mvc.perform(request(key).param("consultationItems[0].category","샷시")
+                            .param("consultationItems[0].content","복원할 상담"))
+                    .andExpect(status().isOk()).andExpect(model().hasErrors())
+                    .andExpect(content().string(org.hamcrest.Matchers.containsString("복원할 상담")));
+            assertThat(count("customers")).isZero();
+            assertThat(count("construction_projects")).isZero();
+        } finally {
+            jdbc.execute("ALTER TABLE interior_cms.project_history_items DROP CONSTRAINT test_reject_item");
+        }
+        mvc.perform(request(key).param("consultationItems[0].category","샷시")
+                        .param("consultationItems[0].content","복원할 상담"))
+                .andExpect(status().is3xxRedirection());
+        assertThat(count("customers")).isOne();
+        assertThat(count("project_history_items")).isOne();
     }
 
     private MockHttpServletRequestBuilder request(String key) {

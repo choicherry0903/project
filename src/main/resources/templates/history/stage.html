@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('진행 단계 변경')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main id="main" class="main-content history-page">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow"><a th:href="@{/customers(projectId=${project.id})}" th:text="|${project.customerName} › ${project.projectName}|"></a></p>
+        <h1>진행 단계 변경</h1>
+        <p class="description">변경 사유와 담당 직원, 변경 시각을 이 현장의 이력에 남깁니다.</p>
+      </div>
+    </header>
+    <form th:action="@{/customers/{id}/stage(id=${project.id})}" method="post" th:object="${draft}">
+      <input type="hidden" name="requestKey" th:value="*{requestKey}">
+      <input type="hidden" th:field="*{projectVersion}">
+      <div th:if="${#fields.hasAnyErrors()}" class="notice error-alert" role="alert">
+        <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+        <a th:if="${conflict}" class="text-link" th:href="@{/customers/{id}/stage(id=${project.id})}" target="_blank" rel="noopener">최신 단계 확인 ↗</a>
+      </div>
+      <section class="panel">
+        <div class="panel-heading"><h2 th:text="${project.projectName}"></h2><span class="badge" th:text="|현재 · ${project.statusLabel()}|"></span></div>
+        <div class="panel-body result-fields">
+          <p th:if="${project.onHold}" class="history-text" th:text="|보류 사유 · ${project.holdReason ?: '기록 없음'}|"></p>
+          <div class="field">
+            <label for="target">변경할 단계</label>
+            <select th:field="*{target}" required aria-describedby="stage-help">
+              <option value="">단계 선택</option>
+              <option th:each="choice : ${options}" th:value="${choice.key}" th:text="${choice.value}"></option>
+            </select>
+            <p class="help" id="stage-help">보류하면 현재 단계를 유지합니다. 현장 취소는 이 현장에만 적용되며 고객과 다른 현장 기록은 유지됩니다.</p>
+          </div>
+          <div class="field">
+            <label for="reason">변경 사유</label>
+            <textarea th:field="*{reason}" maxlength="1000" required rows="4" placeholder="예) 고객과 통화 후 금요일 오후 현장 확인을 확정했습니다."></textarea>
+          </div>
+          <p class="help" th:text="|변경 직원 · ${currentStaff.displayName}|"></p>
+        </div>
+      </section>
+      <div class="form-actions">
+        <a class="button" th:href="@{/customers(projectId=${project.id})}">돌아가기</a>
+        <button class="button primary" type="submit">단계 변경 저장</button>
+      </div>
+    </form>
+  </main>
+</div>
+</body>
+</html>

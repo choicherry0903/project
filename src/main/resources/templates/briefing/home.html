@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"><body>
+<section class="brief-strip" th:fragment="digest(digest)" aria-label="오늘의 브리핑">
+  <div class="brief-title">
+    <h2>오늘의 브리핑</h2>
+    <p th:text="${digest.recommendation()}"></p>
+  </div>
+  <div class="brief-top">
+    <a th:each="bucket : ${digest.highlights()}" th:href="@{/briefing(filter=${bucket.topic.key()})}">
+      <span th:text="${bucket.topic.label}"></span>
+      <strong th:classappend="${bucket.topic.risk?'brief-risk':''}" th:text="|${bucket.count()}건|"></strong>
+    </a>
+  </div>
+  <div class="brief-open">
+    <a class="text-link" th:href="@{/briefing}">전체 보기 · AI 추천 →</a>
+    <a class="text-link" th:href="@{/drafts}">문서 초안 작성 →</a>
+  </div>
+</section>
+</body></html>

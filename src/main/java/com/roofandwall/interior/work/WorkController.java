@@ -1,0 +1,86 @@
+package com.roofandwall.interior.work;
+
+import com.roofandwall.interior.auth.service.StaffPrincipal;
+import com.roofandwall.interior.briefing.BriefingService;
+import com.roofandwall.interior.finance.report.FinanceReportService;
+import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Clock;
+import java.time.ZoneId;
+import java.util.Set;
+
+@Controller
+public class WorkController {
+    private final WorkBoardService boards;
+    private final WorkDirectory directory;
+
+    private final FinanceReportService reports;
+    private final BriefingService briefing;
+    private final Clock clock;
+
+    public WorkController(WorkBoardService boards, WorkDirectory directory, FinanceReportService reports,
+                          BriefingService briefing, Clock clock) {
+        this.briefing = briefing;
+        this.boards = boards;
+        this.directory = directory;
+        this.reports = reports;
+        this.clock = clock;
+    }
+
+    @Bean
+    static Clock workClock() {
+        return Clock.system(ZoneId.of("Asia/Seoul"));
+    }
+
+    @GetMapping("/")
+    public String root() { return "redirect:/home"; }
+
+    @GetMapping("/home")
+    public String home(@AuthenticationPrincipal StaffPrincipal staff, Model model,
+                       @RequestParam(defaultValue = "open") String view,
+                       @RequestParam(defaultValue = "") String payments,
+                       @RequestParam(defaultValue = "") String field,
+                       @RequestParam(defaultValue = "") String care,
+                       @RequestParam(defaultValue = "false") boolean mine) {
+        if (!directory.ready()) return "redirect:/aicounsult";
+        if (!Set.of("open", "today", "late", "done", "new", "unassigned").contains(view)) view = "open";
+        model.addAttribute("view", view);
+        model.addAttribute("payments",Set.of("all","soon","late").contains(payments) ? payments : "");
+        model.addAttribute("mine", mine);
+        var board = boards.board(staff.getCompanyId(), staff.getAccountId(), mine, view);
+        model.addAttribute("board", board);
+        model.addAttribute("fieldFilter", board.operations().selected(field));
+        model.addAttribute("careFilter", board.care().selected(care));
+        var finance = Boolean.TRUE.equals(model.getAttribute("financeReady"))
+                ? reports.summary(staff.getCompanyId(),java.time.YearMonth.now(clock)) : null;
+        if (finance!=null) model.addAttribute("financeSummary",finance);
+        if (Boolean.TRUE.equals(model.getAttribute("briefingReady"))) {
+            model.addAttribute("digest",briefing.build(staff.getCompanyId(),board,finance,
+                    Boolean.TRUE.equals(model.getAttribute("financeAdmin"))));
+        }
+        return "work/home";
+    }
+
+    @GetMapping("/alerts")
+    public String alerts(@AuthenticationPrincipal StaffPrincipal staff, Model model) {
+        if (!directory.ready()) return "redirect:/aicounsult";
+        model.addAttribute("board", boards.board(staff.getCompanyId(), staff.getAccountId(), true, "open"));
+        model.addAttribute("days", WorkBoardService.FOLLOW_UP_DAYS);
+        return "work/alerts";
+    }
+
+    @PostMapping("/alerts/read")
+    public String read(@AuthenticationPrincipal StaffPrincipal staff, @RequestParam String key) {
+        if (!directory.ready()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        boards.acknowledge(staff.getCompanyId(), staff.getAccountId(), key);
+        return "redirect:/alerts";
+    }
+}

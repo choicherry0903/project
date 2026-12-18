@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('계약 관리')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main class="main-content contract-view" id="main" th:with="site=@{/customers/{p}(p=${project.id})}">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+        <h1>계약 관리</h1>
+      </div>
+      <div class="form-actions">
+        <a class="button" th:href="|${site}/estimates|">견적 목록</a>
+        <a class="button" th:if="${briefingReady and account==null and !choices.isEmpty()}"
+           th:href="@{/drafts(projectId=${project.id},kind='CONTRACT')}">계약 전 확인 초안</a>
+        <a class="button primary" th:if="${account != null}" th:href="|${site}/payments|">수금 관리</a>
+      </div>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'contract')}"></nav>
+    <p class="notice" role="status" th:if="${message}" th:text="${message}"></p>
+    <section class="panel" th:if="${account == null}">
+      <div class="panel-heading"><h2>계약 기준 견적 선택</h2><span class="badge" th:text="|${choices.size()}건|"></span></div>
+      <div class="empty-state" th:if="${choices.isEmpty()}">
+        <h3>계약에 사용할 확정 견적이 없습니다.</h3>
+        <p>견적을 먼저 확정해 주세요. 고객이 수정을 요청하거나 거절한 견적은 선택할 수 없습니다.</p>
+        <a class="button primary" th:href="|${site}/estimates|">견적 확인하기</a>
+      </div>
+      <div class="contract-choice" th:each="estimate : ${choices}">
+        <div>
+          <a class="text-link" th:href="|${site}/estimates/${estimate.id}|" th:text="|${estimate.revision}차 견적 보기|"></a>
+          <span class="badge" th:text="${estimate.state()}"></span>
+          <small th:text="|${estimate.confirmed} 확정 · ${estimate.validity()}|"></small>
+        </div>
+        <strong th:text="|${estimate.amount()}원|"></strong>
+        <a class="button primary" th:href="@{/customers/{p}/contract/new(p=${project.id},estimateId=${estimate.id})}">계약 등록</a>
+      </div>
+    </section>
+    <th:block th:if="${account != null}">
+      <th:block th:with="contract=${account.contract}, valid=${account.managed() and account.reliable()}">
+        <p class="notice error-alert" th:unless="${valid}">계약 당시 정보가 부족하거나 금액 확인이 필요한 자료입니다. 기존 기록은 조회만 할 수 있습니다.</p>
+        <section class="panel">
+          <div class="contract-total">
+            <div><h2>현재 계약금액</h2><strong th:text="|${#numbers.formatInteger(account.total(),1,'COMMA')}원|"></strong></div>
+            <dl>
+              <div><dt>최초 계약금액</dt><dd th:text="|${#numbers.formatInteger(contract.original,1,'COMMA')}원|"></dd></div>
+              <div><dt>누적 증감</dt><dd th:text="|${account.delta() > 0 ? '+' : ''}${#numbers.formatInteger(account.delta(),1,'COMMA')}원|"></dd></div>
+            </dl>
+          </div>
+          <div class="contract-tools">
+            <div>
+              <span th:text="|현재 단계 · ${project.statusLabel()}|"></span>
+              <a class="text-link" th:if="${historyReady}" th:href="|${site}/stage|">단계 변경</a>
+            </div>
+            <div class="form-actions" th:if="${valid}">
+              <a class="text-link" th:if="${account.plans.isEmpty()}" th:href="|${site}/payments/plans|">수금 계획 설정</a>
+              <a class="button compact" th:href="|${site}/contract/pdf|">계약서 PDF</a>
+              <a class="button compact primary" th:unless="${choices.isEmpty()}" th:href="|${site}/contract/changes/new|">계약 변경</a>
+            </div>
+          </div>
+        </section>
+        <p class="notice" th:if="${valid and choices.isEmpty()}">계약을 변경하려면 최초 계약에 사용한 견적이나 이후 차수의 확정 견적이 필요합니다.</p>
+        <div class="contract-columns">
+          <section class="panel">
+            <div class="panel-heading"><h2>최초 계약 내용</h2><span class="badge" th:if="${contract.author}" th:text="|등록 · ${contract.author}|"></span></div>
+            <dl class="contract-details">
+              <dt>기준 견적</dt>
+              <dd>
+                <a class="text-link" th:if="${visibleQuotes.contains(contract.estimateId)}" th:href="|${site}/estimates/${contract.estimateId}|"
+                   th:text="|${contract.revision}차 견적|"></a>
+                <span th:unless="${visibleQuotes.contains(contract.estimateId)}">원본 조회 불가</span>
+                <span th:if="${contract.quoted >= 0}" th:text="|${#numbers.formatInteger(contract.quoted,1,'COMMA')}원|"></span>
+                <span th:if="${contract.quoted < 0}">기록된 견적금액 없음</span>
+              </dd>
+              <dt>동의 기록</dt><dd th:text="|${#temporals.format(contract.consentedAt,'yyyy.MM.dd HH:mm')} · ${contract.method}|"></dd>
+              <dt>공사 기간</dt><dd th:text="${contract.startDate != null and contract.endDate != null ? contract.startDate + ' ~ ' + contract.endDate : '미기록'}"></dd>
+              <dt>고객</dt><dd th:text="|${contract.customer ?: '미기록'} ${contract.phone ?: ''}|"></dd>
+              <dt>현장</dt><dd><b th:text="${contract.site ?: '미기록'}"></b><br><span th:text="${contract.address}"></span></dd>
+              <dt>시공 업체</dt><dd th:text="${contract.issuer ?: '미기록'}"></dd>
+              <dt>공사 범위</dt><dd th:text="${contract.scope}"></dd>
+              <dt>제외 사항</dt><dd th:text="${contract.excluded ?: '미기록'}"></dd>
+              <dt>특약</dt><dd th:text="${contract.terms ?: '미기록'}"></dd>
+            </dl>
+          </section>
+          <section class="panel">
+            <div class="panel-heading"><h2>변경 이력</h2><span class="badge" th:text="|저장 순 · ${account.changes.size()}건|"></span></div>
+            <div class="empty-state compact-empty" th:if="${account.changes.isEmpty()}">
+              <h3>등록된 변경이 없습니다.</h3>
+              <p>추가 공사나 감액에 합의하면 변경 금액과 동의 내용을 기록하세요.</p>
+            </div>
+            <article class="contract-history" th:each="event, step : ${account.changes}">
+              <div class="contract-tools">
+                <h3 th:text="|${step.count}차 변경 · ${event.delta > 0 ? '추가' : '감액'}|"></h3>
+                <strong th:text="|${event.delta > 0 ? '+' : ''}${#numbers.formatInteger(event.delta,1,'COMMA')}원|"></strong>
+              </div>
+              <small th:text="|${#numbers.formatInteger(event.before,1,'COMMA')}원 → ${#numbers.formatInteger(event.after,1,'COMMA')}원|"></small>
+              <p th:text="${event.reason}"></p>
+              <small th:text="|${#temporals.format(event.consentedAt,'yyyy.MM.dd HH:mm')} 동의 · ${event.method ?: '방법 미기록'}|"></small>
+              <small th:if="${event.author}" th:text="|등록 · ${event.author}|"></small>
+              <div class="contract-tools">
+                <a class="text-link" th:if="${visibleQuotes.contains(event.estimateId)}" th:href="|${site}/estimates/${event.estimateId}|" th:text="|${event.revision}차 견적 보기|"></a>
+                <span th:unless="${visibleQuotes.contains(event.estimateId)}">원본 견적 조회 불가</span>
+                <a class="button compact" th:if="${valid and event.method != null}" th:href="|${site}/contract/changes/${event.id}/pdf|">변경 합의서 PDF</a>
+              </div>
+            </article>
+          </section>
+        </div>
+      </th:block>
+    </th:block>
+  </main>
+</div>
+</body>
+</html>

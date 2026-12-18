@@ -1,0 +1,65 @@
+package com.roofandwall.interior.draft;
+
+import com.roofandwall.interior.customer.dto.CustomerItem;
+
+import java.util.*;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/** 원문과 대체 값은 현재 요청에서만 사용하며 AI 서비스에 전달하지 않는다. */
+record DraftMask(String preview, List<String> values) {
+    private static final Pattern SLOT = Pattern.compile("\\[\\[[A-Z]+]]");
+    private static final String WEB =
+            "(?i:https?://)\\S+|[\\p{L}\\p{N}._%+~-]++@[\\p{L}\\p{N}.-]+\\.[\\p{L}]{2,}";
+    private static final Pattern NUMBER = Pattern.compile("\\p{Nd}++(?:[-.,:/]\\p{Nd}++)*+");
+    private static final Pattern SENSITIVE = Pattern.compile(WEB+"|"+NUMBER.pattern());
+    private static final Pattern CURRENCY = Pattern.compile("\\h*(?:[십백천만억조]+\\h*)?(?:원|달러|엔|유로)");
+
+    static DraftMask prepare(String source, CustomerItem project) {
+        var literals = Stream.of(project.getCustomerName(),project.getCustomerPhone(),
+                        project.getProjectName(),project.getSiteAddress())
+                .filter(v -> v != null && !v.isBlank()).distinct()
+                .sorted(Comparator.comparingInt(String::length).reversed()).map(Pattern::quote).toList();
+        // 고객명과 이메일 앞부분이 겹쳐도 도메인이 노출되지 않도록 주소 전체를 먼저 검사한다.
+        var sensitive = literals.isEmpty() ? SENSITIVE : Pattern.compile(WEB+"|"+String.join("|",literals)+"|"+NUMBER.pattern());
+        var values = new ArrayList<String>();
+        var preview = sensitive.matcher(source).replaceAll(m -> {
+            values.add(m.group());
+            return token(values.size());
+        });
+        return new DraftMask(preview,List.copyOf(values));
+    }
+
+    private static String token(int index) {
+        var name = new StringBuilder();
+        while (index>0) {
+            index--;
+            name.append((char)('A'+index%26));
+            index /= 26;
+        }
+        return "[["+name.reverse()+"]]";
+    }
+
+    private static String currency(String text, int offset) {
+        var match = CURRENCY.matcher(text).region(offset,text.length());
+        return match.lookingAt() ? match.group().replaceAll("\\h+","") : "";
+    }
+
+    // 기호가 모두 일치하더라도 '원'을 '만원'으로 바꾸면 금액이 달라진다.
+    String restore(String answer) {
+        if (answer == null || answer.isBlank() || SENSITIVE.matcher(answer).find()) return null;
+        var matcher = SLOT.matcher(answer);
+        var original = SLOT.matcher(preview);
+        int count=0, pos=0;
+        var result = new StringBuilder();
+        while (matcher.find()) {
+            if (count>=values.size() || !original.find() || !original.group().equals(matcher.group())) return null;
+            if (NUMBER.matcher(values.get(count)).matches()
+                    && !currency(preview,original.end()).equals(currency(answer,matcher.end()))) return null;
+            result.append(answer,pos,matcher.start()).append(values.get(count++));
+            pos=matcher.end();
+        }
+        result.append(answer,pos,answer.length());
+        return count == values.size() && result.length()<=4000 && result.indexOf("[[")<0 ? result.toString() : null;
+    }
+}

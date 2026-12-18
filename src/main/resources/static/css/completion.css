@@ -1,0 +1,32 @@
+.completion { overflow-wrap:anywhere; }
+.completion p:not(.notice,.eyebrow) { margin:3px 0; white-space:pre-wrap; }
+.completion .panel-heading, .completion-files, .completion-confirm, .completion-items label { display:flex; align-items:center; gap:12px; }
+.completion-files, .completion .panel-heading { flex-wrap:wrap; }
+.completion-state { border-radius:8px; padding:8px 14px; color:#145f49; background:#e1f0e8; font-weight:600; }
+.completion-checks, .completion-items, .completion-warranty, .completion-gallery { display:grid; gap:14px; }
+.completion-checks { grid-template-columns:repeat(4,minmax(0,1fr)); padding:20px; }
+.completion-checks a { padding:12px 16px; font-size:13px; border-radius:9px; background:#f0f6f2; }
+.completion-checks strong { display:block; font-size:17px; margin-top:6px; }
+.completion-checks a:hover { box-shadow:inset 0 0 0 1px #53977e; }
+.completion-checks a.attention, .completion-feedback { color:#87431b; background:#fff2e7; }
+.completion-feedback { padding:12px 18px; border-radius:8px; }
+.completion-items { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.completion-items label { padding:12px; background:#f6f9f8; border-radius:8px; cursor:pointer; }
+.completion input[type=checkbox] { width:20px; height:20px; flex:none; accent-color:var(--accent); }
+.completion-warranty { grid-template-columns:repeat(3,minmax(0,1fr)); padding-top:10px; }
+.completion details { border-top:1px solid var(--line); }
+.completion summary { padding:12px 0; font-weight:600; cursor:pointer; color:var(--accent); }
+.completion article + article { border-top:1px solid var(--line); }
+.completion article small, .completion .panel-heading small { color:#526a5f; }
+.completion-gallery { grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); max-height:400px; overflow:auto; padding:8px 0; margin-bottom:16px; }
+.completion-gallery label { position:relative; cursor:pointer; padding:5px; border-radius:8px; }
+.completion-gallery input { position:absolute; left:10px; top:10px; }
+.completion-gallery img { width:100%; aspect-ratio:4/3; object-fit:cover; display:block; border-radius:5px; }
+.completion-gallery label:has(:checked) { background:#e1f0e8; }
+@media(max-width:930px) {
+  .completion-checks { grid-template-columns:repeat(2,minmax(0,1fr)); padding:12px; gap:8px; }
+  .completion-checks a { padding:10px; }
+  .completion-items, .completion-warranty { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .completion input, .completion textarea { font-size:16px; }
+  .completion-gallery { grid-template-columns:repeat(auto-fill,minmax(105px,1fr)); }
+}

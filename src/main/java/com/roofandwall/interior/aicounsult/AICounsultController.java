@@ -6,6 +6,7 @@ import java.util.List;
 import com.roofandwall.interior.auth.service.StaffPrincipal;
 import com.roofandwall.interior.customer.dto.CustomerItem;
 import com.roofandwall.interior.customer.service.CustomerQueryService;
+import com.roofandwall.interior.history.ProjectHistoryService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -25,34 +26,33 @@ public class AICounsultController {
     private static final String VIEW = "ai-counsult/ai-counsult";
 
     private final CustomerQueryService customerQueryService;
+    private final ProjectHistoryService historyService;
     private final RestClient aiClient;
 
     public AICounsultController(CustomerQueryService customerQueryService,
+                               ProjectHistoryService historyService,
                                @Value("${ai.service.base-url}") String baseUrl) {
         this.customerQueryService = customerQueryService;
+        this.historyService = historyService;
         var requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(2));
         requestFactory.setReadTimeout(Duration.ofSeconds(45));
         aiClient = RestClient.builder().baseUrl(baseUrl).requestFactory(requestFactory).build();
     }
 
-    @GetMapping("/")
-    public String home() {
-        return "redirect:/aicounsult";
-    }
-
     @GetMapping("/aicounsult")
     public String index(@RequestParam(required = false) Long projectId,
                         @AuthenticationPrincipal StaffPrincipal staff, Model model) {
-        preparePage(projectId, staff, model);
+        preparePage(projectId, false, staff, model);
         return VIEW;
     }
 
     @PostMapping("/aicounsult/chat")
     public String chat(@RequestParam(defaultValue = "") String message,
                        @RequestParam(required = false) Long projectId,
+                       @RequestParam(defaultValue = "false") boolean includeCommon,
                        @AuthenticationPrincipal StaffPrincipal staff, Model model) {
-        CustomerItem selectedProject = preparePage(projectId, staff, model);
+        ProjectContext project = preparePage(projectId, includeCommon, staff, model);
         String question = message.strip();
         model.addAttribute("chatQuestion", question);
         if (question.isEmpty() || question.length() > 1000) {
@@ -60,14 +60,6 @@ public class AICounsultController {
             return VIEW;
         }
 
-        ProjectContext project = null;
-        if (selectedProject != null) {
-            // 모델에는 답변에 필요한 현장 상태와 고객 공통 상담 항목만 전달한다.
-            project = new ProjectContext(selectedProject.getId(), selectedProject.getProjectName(),
-                    selectedProject.statusLabel(), selectedProject.getConsultationItems().stream()
-                    .map(item -> new ConsultationContext(item.getCategory(), item.getCustomCategory(), item.getContent()))
-                    .toList());
-        }
         try {
             ChatResponse response = aiClient.post().uri("/chat")
                     .contentType(MediaType.APPLICATION_JSON)
@@ -93,20 +85,38 @@ public class AICounsultController {
         return VIEW;
     }
 
-    private CustomerItem preparePage(Long projectId, StaffPrincipal staff, Model model) {
-        // 업체 ID는 로그인 세션에서 가져오며, 선택한 현장도 같은 범위로 다시 조회한다.
-        CustomerItem selectedProject = projectId == null ? null
-                : customerQueryService.requireDetail(staff.getCompanyId(), projectId);
-        model.addAttribute("projects", customerQueryService.findAll(staff.getCompanyId()));
-        model.addAttribute("selectedProject", selectedProject);
-        return selectedProject;
+    private ProjectContext preparePage(Long projectId, boolean includeCommon, StaffPrincipal staff, Model model) {
+        long companyId = staff.getCompanyId();
+        model.addAttribute("projects", customerQueryService.findAll(companyId));
+        model.addAttribute("includeCommon", projectId != null && includeCommon);
+        if (projectId == null) return null;
+
+        var project = customerQueryService.requireDetail(companyId, projectId);
+        var records = historyService.timeline(companyId, projectId).stream()
+                .filter(entry -> entry.isConsultation())
+                .toList();
+        model.addAttribute("selectedProject", project);
+        model.addAttribute("projectConsultations", records);
+
+        // 화면과 동일한 상담의 정정 후 항목만 전송한다. 작성자·고객 메모·변경 이력은 제외한다.
+        var items = records.stream().flatMap(entry -> entry.items().stream())
+                .map(ConsultationContext::from).toList();
+        return new ProjectContext(project.getId(), project.getProjectName(), project.statusLabel(), items,
+                includeCommon ? project.getConsultationItems().stream().map(ConsultationContext::from).toList() : List.of());
     }
 
     private record ChatRequest(String message, ProjectContext project) {}
 
-    private record ProjectContext(long id, String name, String status, List<ConsultationContext> consultations) {}
+    // 기존 Python API의 consultations는 계속 현장 미지정 고객 공통 상담만 뜻한다.
+    private record ProjectContext(long id, String name, String status,
+                                  List<ConsultationContext> projectConsultations,
+                                  List<ConsultationContext> consultations) {}
 
-    private record ConsultationContext(String category, String customCategory, String content) {}
+    private record ConsultationContext(String category, String customCategory, String content) {
+        static ConsultationContext from(CustomerItem.ConsultationItem item) {
+            return new ConsultationContext(item.getCategory(), item.getCustomCategory(), item.getContent());
+        }
+    }
 
     private record ChatResponse(String answer) {}
 }

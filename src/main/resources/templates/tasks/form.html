@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head(${currentTask == null ? '후속 업무 추가' : '후속 업무 수정'})}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar(${#strings.startsWith(backPath, '/inquiries/') ? 'inquiries' : 'list'})}"></aside>
+  <main id="main" class="main-content task-page"
+        th:with="editing=${currentTask != null},back=@{${backPath}}">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">
+          <a th:href="${back}" th:text="${taskSubject}"></a>
+        </p>
+        <h1 th:text="${editing ? '후속 업무 수정' : '후속 업무 추가'}"></h1>
+      </div>
+      <a class="button" th:href="${back}">돌아가기</a>
+    </header>
+    <div class="notice" role="alert" th:if="${converted}">
+      빠른 상담이 이미 현장으로 전환되었습니다. 입력한 업무는 아직 등록되지 않았습니다. 현장명을 확인하고 다시 저장해 주세요.
+    </div>
+    <div class="notice error-alert" role="alert" th:if="${failed}">처리하지 못했습니다. 업무 상태를 확인하고 다시 시도해 주세요.</div>
+    <div class="notice error-alert task-conflict" role="alert" th:if="${conflict == true and editing}">
+      <span>다른 화면에서 업무가 변경되었습니다. 최신 내용을 확인해 주세요.</span>
+      <a class="text-link" target="_blank" rel="noopener" th:href="@{/tasks/{id}/edit(id=${currentTask.id()})}">최신 업무 보기 ↗</a>
+    </div>
+    <div class="task-state" th:if="${editing}">
+      <strong th:text="${currentTask.completed() ? '완료 · ' + currentTask.completedLabel() : '진행 중'}"></strong>
+      <span class="badge task-overdue" th:if="${currentTask.overdue()}">기한 초과</span>
+      <form th:replace="~{tasks/list :: toggle(${currentTask})}"></form>
+      <p id="task-save-first" class="help" role="status" hidden>완료하거나 재개하려면 변경한 내용을 먼저 저장해 주세요.</p>
+    </div>
+    <form id="task-editor" th:object="${taskForm}" method="post" th:action="@{${actionPath}}">
+      <input th:unless="${editing}" type="hidden" name="requestKey" th:value="*{requestKey}">
+      <input th:if="${editing}" type="hidden" th:field="*{version}">
+      <div class="notice error-alert" role="alert" th:if="${#fields.hasAnyErrors()}">
+        <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+      </div>
+      <section class="panel">
+        <div class="panel-body">
+          <div th:replace="~{tasks/fields :: fields(${taskForm},'')}"></div>
+        </div>
+      </section>
+      <div class="form-actions">
+        <button class="button primary" type="submit" th:text="${editing ? '수정 저장' : '업무 등록'}"></button>
+      </div>
+    </form>
+    <script th:if="${editing}">
+      // 상태 변경은 별도 POST이므로 수정 중인 값이 있으면 먼저 저장한다.
+      const editor = document.getElementById('task-editor');
+      const stateForm = document.querySelector('.task-state form');
+      const toggle = stateForm.querySelector('button');
+      const notice = document.getElementById('task-save-first');
+      const hasErrors = editor.querySelector('[role="alert"]') !== null || document.querySelector('.task-page .task-conflict') !== null;
+      const values = () => new URLSearchParams(new FormData(editor)).toString();
+      const initial = values();
+      toggle.setAttribute('aria-describedby', notice.id);
+      function checkForChanges() {
+        toggle.disabled = hasErrors || values() !== initial;
+        notice.hidden = !toggle.disabled;
+      }
+      editor.addEventListener('input', checkForChanges);
+      editor.addEventListener('change', checkForChanges);
+      window.addEventListener('pageshow', checkForChanges);
+      stateForm.addEventListener('submit', event => {
+        checkForChanges();
+        if (toggle.disabled) event.preventDefault();
+      });
+      checkForChanges();
+    </script>
+  </main>
+</div>
+</body>
+</html>

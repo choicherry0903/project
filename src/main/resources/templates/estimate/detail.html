@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('견적 상세')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main id="main" class="main-content quote-view"
+        th:with="root=@{/customers/{p}/estimates(p=${project.id})}, path=|${root}/${h.id}|">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+        <h1><span th:text="|${h.revision}차 견적서|"></span> <span class="badge" th:text="${h.state()}"></span></h1>
+      </div>
+      <div class="form-actions">
+        <a class="button" th:href="${root}">견적 목록</a>
+        <a class="button" th:href="|${path}/copy|">복사해 새 견적</a>
+        <a class="button" th:if="${briefingReady and canDraftNotice==true and doc.hasSnapshot() and issue==null}"
+           th:href="@{/drafts(projectId=${project.id},kind='ESTIMATE',recordId=${h.id})}">발송 안내 초안</a>
+        <a class="button primary" th:if="${h.draft()}" th:href="|${path}/edit|">초안 수정</a>
+        <a class="button primary" th:if="${doc.hasSnapshot() and issue == null}" th:href="|${path}/pdf|">PDF 다운로드</a>
+      </div>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'estimates')}"></nav>
+    <div class="notice" role="status" th:if="${message}" th:text="${message}"></div>
+    <div class="notice error-alert" role="alert" th:if="${warning}" th:text="${warning}"></div>
+    <div class="notice error-alert" role="alert" th:if="${issue != null}" th:text="${issue}"></div>
+    <div class="notice" th:if="${!h.draft() and !doc.hasSnapshot()}">이전 견적의 확정 당시 고객·발행 정보가 없어 현재 현장 정보를 표시합니다. PDF가 필요하면 새 차수로 복사해 확인 후 확정해 주세요.</div>
+    <div class="quote-layout">
+      <div>
+        <section class="panel">
+          <div class="quote-total">
+            <div><h2>총 견적 금액</h2><small th:text="${h.validity()}"></small></div>
+            <strong th:text="|${h.amount()}원|"></strong>
+          </div>
+          <div class="quote-customer">
+            <strong th:text="|${doc.customer} · ${doc.site}|"></strong>
+            <span th:text="${doc.address}"></span>
+            <small th:if="${doc.hasSnapshot()}" th:text="|${doc.issuer} · ${h.confirmed} 확정|"></small>
+          </div>
+          <div class="quote-item" th:each="i : ${doc.items}">
+            <div><small th:text="${i.category}"></small><b th:text="${i.name}"></b>
+              <small th:text="${i.summary()}"></small>
+              <small th:if="${i.freeReason}" th:text="|무상 사유 · ${i.freeReason}|"></small></div>
+            <strong th:text="${i.noPrice or i.noQuantity ? '미정' : i.lineTotal() + '원'}"></strong>
+          </div>
+          <dl class="quote-sums">
+            <dt>품목 합계</dt><dd th:text="|${h.beforeDiscount()}원|"></dd>
+            <dt>할인</dt><dd th:text="|${#numbers.formatInteger(h.discount,1,'COMMA')}원|"></dd>
+            <dt>공급가액</dt><dd th:text="|${#numbers.formatInteger(h.supply,1,'COMMA')}원|"></dd>
+            <dt th:text="|세액 (${h.percent()})|"></dt><dd th:text="|${#numbers.formatInteger(h.tax,1,'COMMA')}원|"></dd>
+            <dt><b>합계</b></dt><dd><b th:text="|${h.amount()}원|"></b></dd>
+          </dl>
+          <div class="quote-note" th:if="${h.scope}"><b>포함 공사</b><p th:text="${h.scope}"></p></div>
+          <div class="quote-note" th:if="${h.excluded}"><b>제외 공사</b><p th:text="${h.excluded}"></p></div>
+        </section>
+        <section class="panel" th:unless="${others.isEmpty()}">
+          <div class="panel-heading"><h2>차수 비교</h2>
+            <form method="get" th:action="${path}" class="quote-choice">
+              <select name="compare" aria-label="비교 기준">
+                <option th:each="e : ${others}" th:value="${e.id}" th:selected="${previous!=null and e.id==previous.id}" th:text="|${e.revision}차 기준|"></option>
+              </select><button class="button compact" type="submit">비교</button>
+            </form>
+          </div>
+          <div class="quote-note" th:if="${h.reason}"><b>변경 사유</b><p th:text="${h.reason}"></p></div>
+          <th:block th:if="${previous != null}">
+            <div class="quote-item">
+              <a class="text-link" th:href="|${root}/${previous.id}|" th:text="|${previous.revision}차 ${previous.amount()}원 기준|"></a>
+              <strong th:text="|${delta}원|"></strong>
+            </div>
+            <div class="quote-item" th:each="d : ${differences}">
+              <div><b th:text="|${d.item().category} · ${d.item().name}|"></b>
+                <small th:if="${d.before != null}" th:text="|기준   ${d.before.summary()}   =   ${d.before.lineTotal()}|"></small>
+                <small th:if="${d.after != null}" th:text="|현재   ${d.after.summary()}   =   ${d.after.lineTotal()}|"></small>
+              </div><span class="badge" th:text="${d.change()}"></span>
+            </div>
+            <div class="quote-note" th:if="${differences.isEmpty()}">변경된 품목이 없습니다.</div>
+            <div class="quote-note" th:if="${termsChanged}">
+              <b>기준 견적의 변경 전 조건</b>
+              <p th:if="${previous.discount != h.discount}" th:text="|할인   ${#numbers.formatInteger(previous.discount,1,'COMMA')}원|"></p>
+              <p th:if="${previous.rate != h.rate}" th:text="|세율   ${previous.percent()}|"></p>
+              <p th:if="${previous.until != h.until}" th:text="|유효일   ${previous.until ?: '별도 협의'}|"></p>
+              <p th:if="${previous.scope != h.scope}" th:text="|포함 공사   ${previous.scope ?: '미입력'}|"></p>
+              <p th:if="${previous.excluded != h.excluded}" th:text="|제외 공사   ${previous.excluded ?: '미입력'}|"></p>
+            </div>
+          </th:block>
+        </section>
+      </div>
+      <div>
+        <section class="panel" th:if="${billingReady and h.contractEligible()}">
+          <div class="panel-heading"><h2>공사 계약</h2>
+            <a th:if="${hasContract}" class="button compact" th:href="@{/customers/{p}/contract(p=${project.id})}">현장 계약 보기</a>
+            <a th:unless="${hasContract}" class="button primary compact" th:href="@{/customers/{p}/contract/new(p=${project.id},estimateId=${h.id})}">이 견적으로 계약 등록</a>
+          </div>
+          <div class="quote-note" th:unless="${hasContract}">견적 내용을 불러와 실제 합의 금액과 공사 기간을 기록합니다.</div>
+        </section>
+        <section class="panel" th:if="${h.draft() or (doc.hasSnapshot() and (h.status == 'CONFIRMED' or h.status == 'SENT'))}">
+          <div class="panel-heading"><h2 th:text="${h.draft() ? '견적 확정' : (h.status=='SENT' ? '고객 회신 기록' : '발송 기록')}"></h2></div>
+          <form class="panel-body quote-event" th:action="@{/customers/{p}/estimates/{id}/events(p=${project.id},id=${h.id})}" method="post">
+            <input type="hidden" name="version" th:value="${h.version}">
+            <th:block th:if="${h.draft()}">
+              <input type="hidden" name="action" value="CONFIRMED">
+              <label class="field">발행 업체 및 연락처
+                <input name="issuer" maxlength="200" required th:value="${enteredIssuer ?: doc.issuer}">
+              </label>
+              <p class="help">확정하면 이 차수의 금액과 고객 정보가 고정되고 PDF를 내려받을 수 있습니다. 이후 변경은 새 차수에서 진행하세요.</p>
+              <button class="button primary" type="submit" th:disabled="${issue!=null}">이 견적 확정</button>
+            </th:block>
+            <th:block th:unless="${h.draft()}">
+              <input type="hidden" name="action" value="SENT" th:if="${h.status=='CONFIRMED'}">
+              <label class="field" th:if="${h.status=='SENT'}">회신 결과
+                <select name="action" required>
+                  <option value="">결과 선택</option>
+                  <option value="ACCEPTED" th:selected="${enteredAction=='ACCEPTED'}">고객 수락</option>
+                  <option value="CHANGES_REQUESTED" th:selected="${enteredAction=='CHANGES_REQUESTED'}">수정 요청</option>
+                  <option value="DECLINED" th:selected="${enteredAction=='DECLINED'}">고객 거절</option>
+                </select>
+              </label>
+              <label class="field">연락 수단
+                <select name="channel" required>
+                  <option value="">수단 선택</option>
+                  <option th:each="c : ${channels}" th:selected="${c==enteredChannel}" th:value="${c}" th:text="${c}"></option>
+                </select>
+              </label>
+              <label class="field">내부 메모
+                <textarea name="note" rows="3" maxlength="1000" th:text="${enteredNote}" th:placeholder="${h.status=='SENT'?'수정 요청 시 내용을 남겨 주세요.':'발송 내역을 남겨 주세요.'}"></textarea>
+              </label>
+              <p class="help" th:text="${h.status=='SENT'?'회신 결과를 기록합니다. 계약 단계는 자동 변경되지 않습니다.':'직접 전달한 후 기록하세요. 고객에게 메시지나 파일이 전송되지 않습니다.'}"></p>
+              <button class="button primary" type="submit" th:text="${h.status=='SENT'?'회신 기록 저장':'발송 기록 저장'}"></button>
+            </th:block>
+          </form>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h2>진행 이력</h2></div>
+          <div class="quote-note" th:if="${doc.events.isEmpty()}">기록된 확정·발송·회신 내역이 없습니다.</div>
+          <div th:each="e : ${doc.events}" class="quote-note">
+            <b th:text="${e.state()}"></b> <span th:if="${e.channel}" class="badge" th:text="${e.channel}"></span>
+            <small th:text="|${e.time} · ${e.actor}|"></small><p th:if="${e.note}" th:text="${e.note}"></p>
+          </div>
+          <div class="quote-note" th:if="${workReady}"><a class="text-link" th:href="@{/customers/{id}/tasks/new(id=${project.id})}">＋ 후속 업무 추가</a></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</body></html>

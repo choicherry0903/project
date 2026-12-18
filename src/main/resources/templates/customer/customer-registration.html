@@ -10,49 +10,99 @@
       <div><p class="eyebrow">새로운 현장의 시작</p><h1 th:text="${editing == true ? '고객 수정' : '고객 등록'}">고객 등록</h1><p class="description">고객과 현장의 기본 정보를 입력하는 화면입니다.</p></div>
       <a class="button" th:href="@{/customers}">목록으로</a>
     </header>
-    <div class="notice" th:if="${editing == true}"><span>고객 정보와 상담 내용은 이 고객의 모든 현장에 함께 반영됩니다. 현장명과 주소는 선택한 현장만 수정합니다.</span><a class="button" th:href="@{/customers/{id}/edit(id=${projectId})}">최신 정보 다시 불러오기</a></div>
+    <div class="notice" th:if="${editing == true}"><span>고객 정보와 공통 상담은 모든 현장에 반영됩니다. 현장명과 주소는 선택한 현장만 변경됩니다. 현장별 상담은 현장 기록에서 정정하세요.</span><a class="button" th:href="@{/customers/{id}/edit(id=${projectId})}">최신 정보 다시 불러오기</a></div>
     <div th:unless="${editing == true}" id="registration-help" class="notice"><span>고객·현장과 입력한 상담 내용을 함께 저장합니다. 공사 종류는 미정, 거주 여부와 보류 여부는 아니요로 시작합니다.</span></div>
     <form id="customer-registration-form" th:action="${editing == true} ? @{/customers/{id}/edit(id=${projectId})} : @{/customers/insertCustomer}" method="post" th:object="${form}" th:attr="aria-describedby=${editing == true ? null : 'registration-help'}">
       <input th:if="${editing == true}" type="hidden" th:field="*{customerVersion}">
       <input th:if="${editing == true}" type="hidden" th:field="*{projectVersion}">
+      <input th:if="${editing == true}" type="hidden" name="commonSubmitted" value="true">
       <input th:unless="${editing == true}" type="hidden" name="requestKey" th:value="${form.requestKey}">
       <div class="notice error-alert" role="alert" th:if="${#fields.hasAnyErrors()}">
         <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
       </div>
       <section class="panel" aria-labelledby="customer-title">
-        <div class="panel-heading"><h2 id="customer-title">고객 정보</h2><span class="badge">필수 항목 *</span></div>
+        <div class="panel-heading">
+          <h2 id="customer-title">고객 정보</h2>
+          <button th:unless="${editing == true}" type="submit" class="button compact" name="checkPhone" value="true" formnovalidate>기존 고객 확인</button>
+          <span th:if="${editing == true}" class="badge">필수 항목 *</span>
+        </div>
         <div class="panel-body form-grid">
           <div class="field"><label for="customerName">고객명 <span aria-hidden="true">*</span></label><input id="customerName" name="customerName" th:field="*{customerName}" autocomplete="name" maxlength="50" placeholder="고객명을 입력하세요" required></div>
           <div class="field"><label for="customerPhone">연락처 <span aria-hidden="true">*</span></label><input id="customerPhone" name="customerPhone" th:field="*{customerPhone}" type="tel" autocomplete="tel" maxlength="15" placeholder="010-0000-0000" required></div>
+          <div class="field full-row"><label for="memo">고객 공통 메모</label><textarea id="memo" th:field="*{memo}" rows="2" maxlength="2000" placeholder="예: 평일 오후 5시 이후 통화 선호"></textarea></div>
+          <div th:if="${editing != true and matchingCustomers != null}" class="full-row" id="phone-result">
+            <div class="contact-match" th:if="${!matchingCustomers.isEmpty()}">
+              <strong role="status">같은 연락처를 쓰는 고객이 있습니다. 아직 저장되지 않았습니다.</strong>
+              <div class="contact-match-entry" th:each="match : ${matchingCustomers}">
+                <strong th:text="|${match.name} · ${match.phone}|">기존 고객</strong>
+                <div th:each="project : ${match.projects}">
+                  <a class="text-link" th:href="@{/customers(projectId=${project.id})}" th:text="|${project.name} 현장 열기|">현장 열기</a>
+                  <span th:text="${project.address}">현장 주소</span>
+                </div>
+                <div th:each="pending : ${match.inquiries}" class="inquiry-match">
+                  <a class="text-link" th:href="@{/inquiries/{id}(id=${pending.id})}"
+                     th:text="|${pending.received} 빠른 상담 ${pending.source ?: ''} 보기|">빠른 상담 보기</a>
+                  <button class="button compact" type="submit" name="prepare" value="true"
+                          th:attr="formaction=@{/inquiries/{id}/convert(id=${pending.id})}" formnovalidate>이 상담을 현장으로 전환</button>
+                </div>
+                <button th:if="${canAddProject and !match.projects.isEmpty()}" class="button compact" type="submit" name="prepare" value="true"
+                        th:attr="formaction=@{/customers/{id}/projects/new(id=${match.projects[0].id})}" formnovalidate>이 고객에 새 현장 추가</button>
+              </div>
+              <p class="help" th:if="${canAddProject}">현장 전환이나 추가를 선택하면 아래 현장 정보와 상담 내용을 이어서 작성할 수 있습니다. 기존 고객의 공통 메모는 그대로 유지됩니다.</p>
+              <p class="help" th:unless="${canAddProject}">현장별 상담 이력을 설정한 후 기존 고객에 새 현장을 추가할 수 있습니다.</p>
+              <label><input type="checkbox" name="separatePhone" th:value="${checkedPhone}" required> 같은 연락처를 사용하는 별도 고객으로 등록합니다.</label>
+            </div>
+            <span th:if="${matchingCustomers.isEmpty()}" role="status">이 연락처로 등록된 고객이 없습니다.</span>
+          </div>
         </div>
       </section>
-      <section class="panel" aria-labelledby="project-title">
+      <section th:fragment="projectFields" class="panel" aria-labelledby="project-title">
         <div class="panel-heading"><h2 id="project-title">현장 정보</h2></div>
         <div class="panel-body form-grid">
           <div class="field"><label for="projectName">현장명 <span aria-hidden="true">*</span></label><input id="projectName" name="projectName" th:field="*{projectName}" maxlength="100" placeholder="예: 마포 아파트 주방 도배" required></div>
           <div class="field"><label for="status">진행 상태</label><input id="status" th:value="${editing == true ? form.statusLabel() : '상담'}" value="상담" readonly aria-describedby="status-help"><p id="status-help" class="help">진행 상태는 이 화면에서 변경하지 않습니다.</p></div>
           <div class="field full-row"><label for="siteAddress">현장 주소 <span aria-hidden="true">*</span></label><input id="siteAddress" name="siteAddress" th:field="*{siteAddress}" autocomplete="street-address" maxlength="200" placeholder="상세 주소를 포함해 입력하세요" required></div>
+          <th:block th:if="${workReady and editing != true}">
+            <div class="field" th:if="${sourceProject == null}">
+              <label for="salesId">영업 담당자 · 고객 공통</label>
+              <select th:field="*{salesId}"><option value="">미배정</option>
+                <option th:each="person : ${taskStaff}" th:value="${person.id}" th:text="${person.name}"></option>
+              </select>
+            </div>
+            <div class="field"><label for="siteManagerId">현장 담당자</label>
+              <select th:field="*{siteManagerId}"><option value="">미배정</option>
+                <option th:each="person : ${taskStaff}" th:value="${person.id}" th:text="${person.name}"></option>
+              </select>
+            </div>
+          </th:block>
         </div>
       </section>
-      <section class="panel" aria-labelledby="consultation-title">
+      <section th:fragment="consultationFields" class="panel" aria-labelledby="consultation-title">
         <div class="panel-heading">
-          <h2 id="consultation-title">상담 내용</h2>
+          <h2 id="consultation-title" th:text="${editing == true ? '고객 공통 상담 · 현장 미지정' : '첫 상담 내용'}">상담 내용</h2>
           <button id="add-consultation-row" class="button consultation-add" type="button" aria-label="상담 내용 행 추가" aria-controls="consultation-rows" title="상담 내용 행 추가">+</button>
         </div>
         <div class="panel-body">
           <p id="consultation-help" class="help">상담 항목을 선택하고 내용을 입력해 주세요. 기타를 선택하면 항목명을 직접 입력할 수 있습니다. + 버튼으로 행을 추가하고 각 행의 − 버튼으로 삭제할 수 있습니다.</p>
           <div id="consultation-rows" class="consultation-rows">
             <th:block th:each="item, rowStat : *{consultationItems}">
-              <div th:replace="~{::consultationRow(${item}, ${rowStat.index})}"></div>
+              <div th:replace="~{customer/customer-registration :: consultationRow(${item}, ${rowStat.index})}"></div>
             </th:block>
           </div>
           <p id="consultation-row-status" class="sr-only" role="status" aria-live="polite"></p>
+          <div th:if="${editing == true}" class="field common-reason">
+            <label for="commonReason">공통 상담 변경 사유</label>
+            <input id="commonReason" th:field="*{commonReason}" maxlength="500" placeholder="기존 항목 정정·제외 시 필수">
+            <p class="help">제외한 항목도 현장별 보기의 고객 공통 메뉴에서 원문과 변경 이력을 확인할 수 있습니다.</p>
+          </div>
         </div>
       </section>
+      <th:block th:if="${workReady and editing != true}"><div th:replace="~{tasks/fields :: optional(${form.task},${form.addTask})}"></div></th:block>
       <div class="form-actions"><button class="button primary" id="insert-customer" type="submit" th:text="${editing == true ? '수정 저장' : '등록'}">등록</button><a class="button" th:href="${editing == true} ? @{/customers/detail(projectId=${projectId})} : @{/customers}" th:text="${editing == true ? '취소' : '목록'}">목록</a></div>
     </form>
-    <template id="consultation-row-template" th:with="item=${emptyConsultation}, rowIndex=0">
+    <template th:fragment="rowTemplate" id="consultation-row-template" th:with="item=${emptyConsultation}, rowIndex=0">
             <div class="consultation-row" th:fragment="consultationRow(item, rowIndex)">
+              <input th:if="${editing == true}" type="hidden" class="common-item-id" th:name="|consultationItems[${rowIndex}].id|" th:value="${item.id}">
               <div class="field">
                 <label for="consultation-category-0" th:for="|consultation-category-${rowIndex}|">상담 항목</label>
                 <select id="consultation-category-0" th:id="|consultation-category-${rowIndex}|" name="consultationItems[0].category" th:name="|consultationItems[${rowIndex}].category|" aria-describedby="consultation-help">
@@ -85,7 +135,7 @@
     </template>
   </main>
 </div>
-<script>
+<script th:fragment="registrationScript">
   const consultationRows = document.getElementById('consultation-rows');
   const consultationRowStatus = document.getElementById('consultation-row-status');
   // 모든 행을 삭제한 뒤에도 새 행을 추가할 수 있도록 원본을 보관합니다.
@@ -97,6 +147,11 @@
     // 행 추가
     document.getElementById('add-consultation-row')
       .addEventListener('click', addConsultationRow);
+
+    // 이전 번호로 확인한 결과와 별도 고객 등록 동의를 함께 해제합니다.
+    document.getElementById('customerPhone')?.addEventListener('input', () => {
+      document.getElementById('phone-result')?.remove();
+    });
 
     // 선택항목 변경
     consultationRows.addEventListener('change', handleConsultationCategoryChange);
@@ -166,6 +221,8 @@
 
   // 각 행의 id, name과 label 연결을 고유하게 지정합니다.
   function setConsultationRowFieldNames(row, rowIndex) {
+    const itemId = row.querySelector('.common-item-id');
+    if (itemId) itemId.name = `consultationItems[${rowIndex}].id`;
     const categorySelect = row.querySelector('select');
     const otherCategoryInput = row.querySelector('.consultation-other input');
     const contentInput = row.querySelector('input[name$=".content"]');

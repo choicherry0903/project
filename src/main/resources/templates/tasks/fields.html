@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="optional(task, enabled)" class="panel task-optional">
+  <div class="panel-heading">
+    <label class="task-switch">
+      <input type="checkbox" name="addTask" value="true" th:checked="${enabled}" aria-controls="task-fields">
+      후속 업무 함께 등록
+    </label>
+  </div>
+  <fieldset id="task-fields" class="panel-body" th:hidden="${!enabled}" th:disabled="${!enabled}">
+    <legend class="sr-only">후속 업무</legend>
+    <div th:replace="~{tasks/fields :: fields(${task},'task.')}"></div>
+  </fieldset>
+  <script>
+    (() => {
+      const section = document.currentScript.closest('.task-optional');
+      const check = section.querySelector('input[name="addTask"]');
+      const fields = section.querySelector('fieldset');
+      function updateFields() {
+        fields.disabled = fields.hidden = !check.checked;
+      }
+      check.addEventListener('change', updateFields);
+      window.addEventListener('pageshow', updateFields);
+      updateFields();
+    })();
+  </script>
+</section>
+<div th:fragment="fields(task, prefix)" class="form-grid task-fields">
+  <div class="field">
+    <label for="task-kind">업무 종류</label>
+    <select id="task-kind" th:name="|${prefix}kind|" required>
+      <option th:each="kind : ${taskKinds}" th:selected="${kind == task.kind}" th:value="${kind}" th:text="${kind}"></option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="task-assignee">업무 담당자</label>
+    <select id="task-assignee" th:name="|${prefix}assigneeId|" required>
+      <option value="">담당자 선택</option>
+      <option th:each="person : ${taskStaff}" th:value="${person.id()}" th:selected="${person.id() == task.assigneeId}" th:text="${person.name()}"></option>
+    </select>
+  </div>
+  <div class="field full-row">
+    <label for="task-due">업무 기한 (한국 시간)</label>
+    <input type="datetime-local" id="task-due" th:name="|${prefix}dueAt|" th:value="${task.dueValue()}" required>
+  </div>
+  <div class="field full-row">
+    <label for="task-description">업무 메모 (선택)</label>
+    <textarea id="task-description" rows="3" maxlength="2000" th:name="|${prefix}description|" th:text="${task.description}"
+              placeholder="예) 고객에게 연락해 방문 가능 시간과 주차 위치 확인"></textarea>
+  </div>
+</div>
+</body>
+</html>
