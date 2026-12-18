@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head(${heading})}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main id="main" class="main-content estimate-draft">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow"><a th:href="@{/customers(projectId=${project.id})}" th:text="|${project.customerName} › ${project.projectName}|"></a></p>
+        <h1 th:text="${heading}"></h1>
+      </div>
+      <a class="button" th:href="@{/customers/{id}/estimates(id=${project.id})}">견적 목록</a>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'estimates')}"></nav>
+    <form id="estimate-draft" method="post" th:action="@{${submitPath}}" th:object="${estimateForm}"
+          th:attr="data-limit=${maxItems}">
+      <input th:if="*{requestKey != null}" type="hidden" th:field="*{requestKey}">
+      <input th:if="*{version != null}" type="hidden" th:field="*{version}">
+      <div id="removed-items"><input th:each="removed : *{removedIds}" type="hidden" name="removedIds" th:value="${removed}"></div>
+      <div class="notice error-alert" role="alert" th:if="${#fields.hasAnyErrors()}">
+        <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+        <a th:if="${savedId != null}" class="text-link" target="_blank" rel="noopener"
+           th:href="@{/customers/{p}/estimates/{id}(p=${project.id},id=${savedId})}">이미 저장된 견적 보기 ↗</a>
+        <a th:if="${conflict}" class="text-link" target="_blank" rel="noopener" th:href="@{${returnPath}}">최신 견적 보기 ↗</a>
+      </div>
+      <p class="notice" th:if="${copy}">원본은 그대로 유지됩니다. 변경 사유를 입력하고 저장하면 이 현장의 다음 차수로 새 초안이 만들어집니다.</p>
+      <section class="panel" aria-labelledby="estimate-info">
+        <div class="panel-heading"><h2 id="estimate-info">공사 내용</h2></div>
+        <div class="panel-body form-grid">
+          <div class="field">
+            <label for="scopeOfWork">공사 범위</label>
+            <textarea th:field="*{scopeOfWork}" rows="2" maxlength="2000" placeholder="예) 거실과 안방 벽지 철거 및 도배"></textarea>
+          </div>
+          <div class="field">
+            <label for="excludedWork">제외 사항</label>
+            <textarea th:field="*{excludedWork}" rows="2" maxlength="2000" placeholder="예) 가구 이동 및 폐기 비용"></textarea>
+          </div>
+          <div class="field">
+            <label for="validUntil">견적 유효일</label>
+            <input type="date" th:field="*{validUntil}">
+          </div>
+          <div class="field">
+            <label for="revisionReason" th:text="${copy ? '변경 사유 (필수)' : '변경 사유'}"></label>
+            <input type="text" th:field="*{revisionReason}" maxlength="1000" th:required="${copy}" placeholder="예) 천장 도배 추가 요청">
+          </div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="estimate-items">
+        <div class="panel-heading">
+          <h2 id="estimate-items">견적 항목 <span class="badge" id="line-count" th:text="|${estimateForm.items.size()}개|"></span></h2>
+          <button class="button compact" type="button" id="add-row">＋ 항목 추가</button>
+        </div>
+        <div class="panel-body">
+          <div th:unless="${measurements.isEmpty()}" class="estimate-measure">
+            <div class="field">
+              <label for="measured-room">실측 불러오기 · 공간별 최신 시공 면적</label>
+              <select id="measured-room">
+                <option th:each="room : ${measurements}" th:value="${room.id}"
+                        th:attr="data-room=${room.roomName},data-area=${room.totalArea().toPlainString()},data-ceiling=${room.includeCeiling}"
+                        th:text="|${room.roomName} · ${room.revision}차 · ${room.includeCeiling ? '벽과 천장' : '벽'} ${room.totalArea().toPlainString()}㎡|"></option>
+              </select>
+            </div>
+            <button class="button" id="import-area" type="button">실측 면적 추가</button>
+          </div>
+          <p class="help" th:if="${measurements.isEmpty()}">저장된 실측이 없습니다. 수량을 직접 입력하거나 <a class="text-link" th:href="@{/customers/{id}/measurements(id=${project.id})}" target="_blank" rel="noopener">실측 정보 ↗</a>에서 공간을 등록하세요.</p>
+          <p class="help">공정·품명·단위는 필수입니다. 수량 또는 단가가 미정이면 비워 두세요. 미정 항목은 합계에서 빠지며 견적 확정 전에 입력해야 합니다. 무상 품목은 단가를 0원으로 입력하세요.</p>
+          <datalist id="estimate-categories"><option th:each="category : ${categories}" th:value="${category}"></option></datalist>
+          <div id="estimate-rows">
+            <fieldset class="estimate-line" th:each="item, row : *{items}">
+              <legend class="sr-only" th:text="|항목 ${row.count}|"></legend>
+              <input type="hidden" data-key="id" th:name="|items[${row.index}].id|" th:value="${item.id}">
+              <label class="estimate-category">공정
+                <input list="estimate-categories" data-key="category" th:name="|items[${row.index}].category|" th:value="${item.category}" required maxlength="30" placeholder="도배">
+              </label>
+              <label class="estimate-name">품명
+                <input data-key="name" th:name="|items[${row.index}].name|" th:value="${item.name}" required maxlength="200" placeholder="거실 실크벽지">
+              </label>
+              <label>단위
+                <input data-key="unit" th:name="|items[${row.index}].unit|" th:value="${item.unit}" required maxlength="20" placeholder="㎡">
+              </label>
+              <label>수량
+                <input data-key="quantity" th:name="|items[${row.index}].quantity|" th:value="${item.quantity}" inputmode="decimal" maxlength="13" placeholder="미정">
+              </label>
+              <label>단가 (원)
+                <input data-key="unitPrice" th:name="|items[${row.index}].unitPrice|" th:value="${item.unitPrice}" inputmode="numeric" maxlength="19" placeholder="미정">
+              </label>
+              <div class="estimate-amount">금액<output>미정</output></div>
+              <button class="button compact estimate-remove" type="button" th:attr="aria-label=|${row.count}번 항목 삭제|">삭제</button>
+              <label class="estimate-free">무상 사유
+                <input data-key="freeItemReason" th:name="|items[${row.index}].freeItemReason|" th:value="${item.freeItemReason}" maxlength="500" placeholder="예) 추가 비용 없이 제공하는 보수 작업">
+              </label>
+            </fieldset>
+          </div>
+          <p id="row-event" class="help" role="status"></p>
+          <button class="text-link" type="button" id="append-row">＋ 마지막에 항목 추가</button>
+          <noscript>저장한 초안에서 계산된 금액을 확인할 수 있습니다.</noscript>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="estimate-money">
+        <div class="panel-heading">
+          <h2 id="estimate-money">견적 금액</h2>
+          <span id="estimate-pending" class="badge"></span>
+        </div>
+        <div class="panel-body estimate-money-grid">
+          <div class="result-fields">
+            <div class="field">
+              <label for="discount">할인액 (원)</label>
+              <input type="text" th:field="*{discount}" inputmode="numeric" maxlength="19" required>
+            </div>
+            <div class="field">
+              <label for="taxPercent">부가세율 (%)</label>
+              <input type="text" th:field="*{taxPercent}" inputmode="decimal" maxlength="6" required>
+            </div>
+            <p class="help">항목별 금액과 부가세는 원 단위로 반올림합니다. 할인액을 뺀 공급가액에 세율을 적용합니다.</p>
+          </div>
+          <dl class="estimate-sums">
+            <div><dt>항목 합계</dt><dd id="subtotal">—</dd></div>
+            <div><dt>공급가액</dt><dd id="supply">—</dd></div>
+            <div><dt>부가세</dt><dd id="tax">—</dd></div>
+            <div><dt>총 견적 금액</dt><dd id="grand-total" aria-live="polite">—</dd></div>
+          </dl>
+        </div>
+      </section>
+      <div class="form-actions">
+        <a class="button" th:href="@{${returnPath}}">취소</a>
+        <a th:if="${confirmedId!=null}" class="button primary" target="_blank" rel="noopener"
+           th:href="@{/customers/{p}/estimates/{id}/copy(p=${project.id},id=${confirmedId})}">확정본을 새 차수로 복사 ↗</a>
+        <button th:unless="${confirmedId!=null}" class="button primary" type="submit" th:text="${copy ? '새 차수 저장' : '초안 저장'}"></button>
+      </div>
+    </form>
+  </main>
+</div>
+<script>
+(() => {
+  const form = document.querySelector('#estimate-draft');
+  const list = form.querySelector('#estimate-rows');
+  const eventText = document.querySelector('#row-event');
+  const limit = Number(form.dataset.limit);
+  const money = amount => amount.toLocaleString('ko-KR') + '원';
+  const input = (row, key) => row.querySelector('[data-key="' + key + '"]');
+  const value = (row, key) => input(row, key).value.trim();
+  const maximum = 9223372036854775807n;
+  const integer = s => /^[0-9]{1,19}$/.test(s) && BigInt(s) <= maximum ? BigInt(s) : null;
+  function hundredths(s) {
+    if (!/^[0-9]{1,10}(\.[0-9]{1,2})?$/.test(s)) return null;
+    const [whole, fraction = ''] = s.split('.');
+    return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+  }
+  function calculate() {
+    let subtotal = 0n, pending = 0, invalid = false;
+    for (const row of list.children) {
+      const rawCount = value(row, 'quantity'), rawPrice = value(row, 'unitPrice');
+      const quantity = hundredths(rawCount), price = integer(rawPrice);
+      const reason = input(row, 'freeItemReason');
+      reason.required = price === 0n;
+      reason.parentElement.hidden = !reason.required && !reason.value;
+      const output = row.querySelector('output');
+      if ((rawCount && !quantity) || (rawPrice && price === null)) {
+        output.textContent = '입력 확인';
+        invalid = true;
+      } else if (!rawCount || !rawPrice) {
+        pending++;
+        output.textContent = '미정';
+      } else {
+        const amount = (quantity * price + 50n) / 100n;
+        output.textContent = money(amount);
+        subtotal += amount;
+      }
+    }
+    const discount = integer(form.elements.discount.value.trim());
+    const rate = hundredths(form.elements.taxPercent.value.trim());
+    const error = invalid || subtotal > maximum || discount === null || discount > subtotal || rate === null || rate > 10000n;
+    const supply = error ? 0n : subtotal - discount;
+    const tax = error ? 0n : (supply * rate + 5000n) / 10000n;
+    const valid = !error && supply + tax <= maximum;
+    document.querySelector('#subtotal').textContent = invalid ? '—' : money(subtotal);
+    document.querySelector('#supply').textContent = valid ? money(supply) : '—';
+    document.querySelector('#tax').textContent = valid ? money(tax) : '—';
+    document.querySelector('#grand-total').textContent = valid ? money(supply + tax) : '—';
+    document.querySelector('#estimate-pending').textContent = valid ? '미정 ' + pending + '개' : '수량·금액·세율을 확인해 주세요';
+  }
+  function refresh() {
+    Array.from(list.children).forEach((row, index) => {
+      row.querySelector('legend').textContent = '항목 ' + (index + 1);
+      row.querySelectorAll('[data-key]').forEach(field => field.name = 'items[' + index + '].' + field.dataset.key);
+      const remove = row.querySelector('.estimate-remove');
+      remove.disabled = list.children.length === 1;
+      remove.setAttribute('aria-label', (index + 1) + '번 항목 삭제');
+    });
+    document.querySelector('#line-count').textContent = list.children.length + '개';
+    calculate();
+  }
+  function addRow() {
+    if (list.children.length >= limit) {
+      eventText.textContent = '견적 항목은 ' + limit + '개까지 추가할 수 있습니다.';
+      return;
+    }
+    const row = list.lastElementChild.cloneNode(true);
+    row.querySelectorAll('input').forEach(field => field.value = '');
+    list.append(row);
+    input(row, 'category').focus();
+    eventText.textContent = list.children.length + '번 항목을 추가했습니다.';
+    refresh();
+    return row;
+  }
+  form.addEventListener('input', calculate);
+  list.addEventListener('click', event => {
+    const remove = event.target.closest('.estimate-remove');
+    if (!remove || list.children.length <= 1) return;
+    const row = remove.closest('fieldset');
+    const neighbor = row.nextElementSibling || row.previousElementSibling;
+    const id = input(row, 'id');
+    if (id.value) {
+      id.name = 'removedIds';
+      document.querySelector('#removed-items').append(id);
+    }
+    row.remove();
+    eventText.textContent = '항목을 삭제했습니다. 저장하면 반영됩니다.';
+    refresh();
+    input(neighbor, 'category').focus();
+  });
+  document.querySelector('#add-row').addEventListener('click', addRow);
+  document.querySelector('#append-row').addEventListener('click', addRow);
+  document.querySelector('#import-area')?.addEventListener('click', () => {
+    const data = document.querySelector('#measured-room').selectedOptions[0].dataset;
+    const empty = Array.from(list.children).find(row => Array.from(row.querySelectorAll('input')).every(field => !field.value));
+    const row = empty || addRow();
+    if (!row) return;
+    input(row, 'name').value = data.room + (data.ceiling === 'true' ? ' 벽·천장' : ' 벽');
+    input(row, 'unit').value = '㎡';
+    input(row, 'quantity').value = data.area;
+    input(row, 'category').focus();
+    eventText.textContent = data.room + ' 실측 면적을 추가했습니다. 공정과 단가를 확인하세요.';
+    calculate();
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

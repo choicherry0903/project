@@ -11,9 +11,32 @@
       <div class="panel-heading"><h2 th:text="${form.customerName}">고객명</h2><span th:text="${form.projectName}">현장명</span></div>
       <div class="panel-body">
         <p>삭제하면 이 고객의 모든 현장이 목록과 상세 조회에서 숨겨집니다. 기존 고객·현장·상담 기록은 보관됩니다.</p>
+        <strong th:text="|함께 보관할 현장 ${linkedSites.size()}곳|"></strong>
+        <ul><li th:each="name : ${linkedSites}" th:text="${name}"></li></ul>
+        <p th:if="${operationsReady and impact.schedules + impact.orders + impact.logs > 0}" class="notice">
+          <span th:text="|공사 일정 ${impact.schedules}건 · 자재 발주 ${impact.orders}건 · 작업일지 ${impact.logs}건이 함께 보관됩니다. 공사 일정과 중복 배정 검사, 시공 알림에서 제외되므로 남은 작업을 확인해 주세요.|"></span>
+        </p>
+        <p th:if="${careReady and impact.inspections + impact.repairs > 0}" class="notice">
+          <span th:text="|준공 검사 ${impact.inspections}건과 하자·A/S ${impact.repairs}건도 함께 보관됩니다. 방문·보증 만료 알림이 중단되므로 미처리 건을 먼저 확인해 주세요.|"></span>
+        </p>
+        <p th:if="${financeReady}" class="notice">보관한 현장의 원가·지급 기록과 예산은 경영 현황 및 미지급금 집계에서 제외됩니다. 각 현장의 미지급 잔액을 먼저 확인해 주세요.</p>
+        <p th:if="${billingReady and impact.contracts > 0}" class="notice">
+          <span th:text="|계약 ${impact.contracts}건의 수금 내역도 함께 보관됩니다. 미수금과 입금 예정·지연 알림이 홈에서 제외되므로 먼저 잔액을 확인해 주세요.|"></span>
+        </p>
+        <p th:if="${siteReady}">
+          <strong th:text="|현장 사진 ${impact.photos}장 · 실측 이력 ${impact.measurements}건 · 견적서 ${impact.estimates}건|"></strong><br>
+          함께 보관한 현장 자료는 조회와 PDF 다운로드가 중단됩니다.
+        </p>
+        <p th:if="${workReady}">
+          <strong th:text="|미전환 빠른 상담 ${impact.inquiries}건 · 미완료 업무 ${impact.pendingTasks}건|"></strong><br>
+          이 고객의 빠른 상담과 모든 후속 업무, 관련 알림도 함께 숨겨집니다. 진행 중인 업무를 먼저 확인해 주세요.
+        </p>
+        <p class="help">한 현장만 취소하려면 해당 현장에서 ‘단계 변경’을 선택하세요.</p>
         <form th:action="@{/customers/{id}/delete(id=${projectId})}" method="post" th:object="${form}">
           <input type="hidden" th:field="*{customerVersion}">
           <input type="hidden" th:field="*{projectVersion}">
+          <input type="hidden" name="taskRevision" th:value="${impact.taskRevision}">
+          <input type="hidden" name="siteRevision" th:value="${impact.siteRevision}">
           <div class="notice error-alert" role="alert" th:if="${#fields.hasAnyErrors()}"><ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul></div>
           <label><input type="checkbox" name="confirmed" value="true" required> 이 고객과 연결된 모든 현장이 숨겨지는 것을 확인했습니다.</label>
           <div class="form-actions"><button class="button" type="submit">고객 삭제</button><a class="button" th:href="@{/customers/detail(projectId=${projectId})}">취소</a></div>

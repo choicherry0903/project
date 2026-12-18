@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('하자·A/S')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main class="main-content repair-view" id="main" th:with="base=@{/customers/{p}/repairs(p=${project.id})}">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+        <h1>하자·A/S</h1></div>
+      <a class="button primary" th:href="|${base}/new|">＋ 신규 접수</a>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'repairs')}"></nav>
+    <section class="panel">
+      <div class="panel-heading">
+        <div class="repair-actions">
+          <a class="button compact" th:classappend="${!open ? 'primary' : ''}" th:href="${base}" th:text="|전체 ${total}건|"></a>
+          <a class="button compact" th:classappend="${open ? 'primary' : ''}" th:href="|${base}?open=true|" th:text="|미종결 ${pending}건|"></a>
+        </div>
+        <span th:classappend="${late > 0 ? 'repair-red' : ''}" th:text="|기한 초과 ${late}건|"></span>
+      </div>
+      <div class="empty-state" th:if="${entries.isEmpty()}">
+        <h2 th:text="${open ? '종결하지 않은 접수가 없습니다.' : '아직 접수한 하자가 없습니다.'}"></h2>
+        <p>현장 사진과 증상을 함께 기록하고 담당자와 처리 기한을 정하세요.</p>
+      </div>
+      <a th:each="r : ${entries}" th:href="|${base}/${r.id}|" class="repair-row" th:id="|repair-${r.id}|">
+        <div>
+          <div class="repair-tags">
+            <span class="badge" th:text="${r.state()}"></span>
+            <span class="repair-red" th:if="${r.urgency=='URGENT'}">긴급</span>
+            <span th:if="${r.previousId!=null}">재접수</span>
+            <span th:text="|#${r.id} · ${r.receivedDate} · ${r.charge()}|"></span>
+          </div>
+          <h3 th:text="|${r.category ?: '유형 미기록'} · ${r.location ?: '위치 미기록'}|"></h3>
+          <p th:text="${r.symptom}"></p>
+        </div>
+        <div class="repair-dates">
+          <b th:text="|담당 ${r.assignee ?: '미배정'}|"></b>
+          <span th:text="|방문 ${r.visitLabel()}|"></span>
+          <span th:classappend="${r.late ? 'repair-red' : ''}" th:text="|${r.late ? '기한 초과' : '처리 기한'} · ${r.dueDate ?: '미정'}|"></span>
+        </div>
+      </a>
+    </section>
+  </main>
+</div>
+</body></html>

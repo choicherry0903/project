@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('현장 손익')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('finance')}"></aside>
+  <main class="main-content report" id="main" th:with="site=@{/customers/{p}(p=${project.id})}">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+        <h1>현장 손익</h1>
+      </div>
+      <div class="form-actions"><a class="button" th:href="@{/finance}">경영 현황</a>
+        <a class="button" th:href="|${site}/payments|">수금 관리</a>
+        <a class="button primary" th:href="|${site}/costs|">원가 내역</a></div>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'costs')}"></nav>
+    <p class="notice" th:if="${message}" role="status" th:text="${message}"></p>
+    <section class="panel" th:with="row=${profit.site}">
+      <div class="panel-heading"><h2>누적 손익</h2>
+        <span th:if="${row.target!=null}" class="badge" th:classappend="${row.below() ? 'is-low' : ''}"
+              th:text="|목표 ${row.target}% ${row.below() ? '· 목표 미달' : ''}|"></span>
+      </div>
+      <th:block th:if="${row.contracted()}">
+      <div class="report-values">
+        <div><span>현재 계약총액</span><strong th:text="|${#numbers.formatInteger(row.revenue,1,'COMMA')}원|"></strong></div>
+        <div><span>실제 원가</span><strong th:text="${row.actual.signum()>0 ? #numbers.formatInteger(row.actual,1,'COMMA')+'원' : '미등록'}"></strong></div>
+        <div><span>예상 이익</span><strong th:text="${row.costed() ? #numbers.formatInteger(row.profit(),1,'COMMA')+'원' : '공사 원가 미등록'}"></strong></div>
+        <div><span>예상 이익률</span><strong th:text="${row.margin()}"></strong></div>
+      </div>
+      </th:block>
+      <p class="report-note" th:unless="${row.contracted()}" th:text="${row.review ? '계약과 수금 정보를 확인하기 전에는 이익과 미수금을 계산하지 않습니다.' : '미계약 현장입니다. 계약 등록 후 예상 이익과 미수금을 계산합니다.'}"></p>
+      <p class="report-note" th:if="${row.contracted() and !row.costed()}" th:text="${row.actual.signum()>0 ?
+        '현재 등록된 원가는 모두 A/S 비용입니다. 공사 원가를 등록하면 이익과 이익률을 계산합니다.' :
+        '공사 원가를 등록하면 이익과 이익률을 계산합니다.'}"></p>
+      <p class="report-note" th:if="${row.repairs.rows.isEmpty()}">예상 이익은 변경을 반영한 계약총액에서 등록한 실제 원가를 뺀 금액입니다.</p>
+      <p class="report-note" th:if="${!row.repairs.rows.isEmpty() and row.costed()}"
+         th:text="|A/S 제외 이익 ${#numbers.formatInteger(row.beforeRepairs(),1,'COMMA')}원 · A/S 손익 변화 ${#numbers.formatInteger(row.repairs.effect(),1,'COMMA')}원. 계약총액과 A/S 청구액을 합한 뒤 전체 원가를 한 번 뺀 금액이 예상 이익입니다.|"></p>
+      <p class="report-note">발주만 한 자재는 제외하며, 세금을 자동 조정하지 않아 공식 회계 이익과 다를 수 있습니다.</p>
+      <p class="report-note" th:if="${profit.excluded>0}" th:text="|기존 비용 ${profit.excluded}건은 작성자나 금액 확인이 필요해 제외했습니다.|"></p>
+      <div class="report-values report-secondary">
+        <div><span>실입금</span><strong th:text="${row.contracted() ? #numbers.formatInteger(row.received,1,'COMMA')+'원' : '—'}"></strong></div>
+        <div><span>미수금</span><strong th:text="${row.contracted() ? #numbers.formatInteger(row.due(),1,'COMMA')+'원' : '—'}"></strong></div>
+        <div><span>지급액</span><strong th:text="|${#numbers.formatInteger(row.paid,1,'COMMA')}원|"></strong></div>
+        <div><span>미지급금</span><strong th:text="|${#numbers.formatInteger(row.payable(),1,'COMMA')}원|"></strong></div>
+      </div>
+    </section>
+    <section th:replace="~{repair-finance/report :: repairs(${profit.site.repairs},false)}"></section>
+    <section class="panel">
+      <div class="panel-heading"><h2>공정별 원가</h2>
+        <a class="button compact" th:href="|${site}/profit/budget|" th:text="${profit.budget==null?'예산 설정':'예산 수정'}"></a>
+      </div>
+      <p class="report-note" th:if="${profit.budget==null}">확정 견적을 선택해 공정별 예상 원가와 목표 이익률을 설정하세요.</p>
+      <p class="report-note" th:if="${profit.budget!=null}" th:text="|${profit.budget.revision}차 견적 기준 · 차이는 예상 원가에서 실제 원가를 뺀 금액입니다.|"></p>
+      <div class="report-row report-head"><b>공정</b><b>예상 원가</b><b>실제 원가</b><b>차이</b></div>
+      <div class="report-row" th:each="line : ${profit.lines}" th:classappend="${profit.budget!=null and line.difference().signum()<0 ? 'is-low' : ''}">
+        <b th:text="${line.name}"></b>
+        <span th:text="${line.expected==null?'미설정':#numbers.formatInteger(line.expected,1,'COMMA')+'원'}"></span>
+        <span th:text="|${#numbers.formatInteger(line.actual,1,'COMMA')}원|"></span>
+        <span th:text="${profit.budget==null?'—':#numbers.formatInteger(line.difference(),1,'COMMA')+'원'}"></span>
+      </div>
+      <div class="report-row report-total">
+        <b>합계</b>
+        <b th:text="${profit.budget==null?'—':#numbers.formatInteger(profit.budget.total(),1,'COMMA')+'원'}"></b>
+        <b th:text="|${#numbers.formatInteger(profit.site.actual,1,'COMMA')}원|"></b>
+        <b th:text="${profit.budget==null?'—':#numbers.formatInteger(profit.difference(),1,'COMMA')+'원'}"></b>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

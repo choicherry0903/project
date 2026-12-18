@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('A/S 정산')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('finance')}"></aside>
+  <main class="main-content repair-money" id="main" th:with="r=${book.repair},site=@{/customers/{p}(p=${project.id})},base=|${site}/repairs/${r.id}/finance|">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="|${project.customerName} · ${project.projectName}|"></p>
+        <h1 th:text="|A/S #${r.id} 정산|"></h1></div>
+      <div class="form-actions">
+        <a class="button" th:href="|${site}/repairs/${r.id}|">접수 내역</a>
+        <a class="button" th:href="|${site}/profit|">현장 손익</a>
+      </div>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'repairs')}"></nav>
+    <p class="notice" role="status" th:if="${success}" th:text="${success}"></p>
+    <p class="notice repair-alert" role="alert" th:if="${problem}" th:text="${problem}"></p>
+    <section class="panel">
+      <div class="panel-heading">
+        <h2 th:text="|${r.label()} · ${r.opened} 접수|"></h2>
+        <span class="badge">기존 공사 계약과 별도 정산</span>
+      </div>
+      <p class="repair-symptom" th:text="${r.issue}"></p>
+      <div class="repair-totals">
+        <div><small>청구액</small><strong th:text="|${#numbers.formatInteger(r.billed,1,'COMMA')}원|"></strong></div>
+        <div><small>수금액</small><strong th:text="|${#numbers.formatInteger(book.received,1,'COMMA')}원|"></strong></div>
+        <div><small>미수금</small><strong th:text="|${#numbers.formatInteger(book.due(),1,'COMMA')}원|"></strong></div>
+        <div><small>연결 원가</small><strong th:text="|${#numbers.formatInteger(book.cost,1,'COMMA')}원|"></strong></div>
+        <div><small>손익 변화 · 청구액 − 원가</small><strong th:text="|${#numbers.formatInteger(book.difference(),1,'COMMA')}원|"></strong></div>
+      </div>
+    </section>
+    <div class="repair-columns" th:if="${r.paid()}">
+      <form method="post" th:action="|${base}/charge|" class="panel panel-body repair-fields">
+        <input type="hidden" name="version" th:value="${r.version}">
+        <h2>유상 청구</h2>
+        <label class="field">청구 총액 (원)
+          <input name="amount" inputmode="numeric" maxlength="23" th:value="${r.billed}" required>
+        </label>
+        <label class="field">청구 메모 · 변경 시 사유 필수<input name="reason" maxlength="500" th:required="${r.billed>0}"></label>
+        <p class="help" th:if="${r.chargeDate!=null}" th:text="|최근 저장 ${r.chargeDate} · ${r.issuer} · ${r.chargeReason ?: '메모 없음'}|"></p>
+        <button class="button" type="submit">청구액 저장</button>
+      </form>
+      <section class="panel panel-body repair-fields">
+        <h2>수금 기록</h2>
+        <p th:if="${book.due()==0}" th:text="${r.billed==0 ? '청구액을 먼저 등록하세요.' : '전액 수금했습니다.'}"></p>
+        <form class="repair-fields" method="post" th:if="${book.due()>0}" th:action="|${base}/receipts|">
+          <input type="hidden" name="version" th:value="${r.version}">
+          <input type="hidden" name="requestKey" th:value="${book.key()}">
+          <label class="field">입금일<input name="receivedDate" type="date" th:min="${r.opened}" th:max="${today}" th:value="${today}" required></label>
+          <label class="field">결제 수단<select name="method" required><option th:each="m : ${methods}" th:text="${m}" th:value="${m}"></option></select></label>
+          <label class="field">실제 입금액 (원)<input name="amount" inputmode="numeric" maxlength="23" placeholder="부분 입금 가능" required></label>
+          <label class="field">메모 (선택)<input name="reason" maxlength="1000"></label>
+          <button class="button primary" type="submit">입금 기록 저장</button>
+        </form>
+      </section>
+    </div>
+    <p class="notice" th:unless="${r.paid()}">유상으로 분류된 A/S에서 청구·수금을 기록할 수 있습니다. 비용은 유무상과 관계없이 연결할 수 있습니다.</p>
+    <section class="panel" th:unless="${book.entries.isEmpty()}">
+      <div class="panel-heading"><h2>수금 내역</h2><span class="help">입력 취소는 원입금일의 실적에서 차감합니다. 실제 이체는 처리하지 않습니다.</span></div>
+      <article th:each="entry : ${book.entries}" class="panel-body repair-row">
+        <div><strong th:text="|${entry.date} · ${#numbers.formatInteger(entry.amount,1,'COMMA')}원|"></strong>
+          <small th:text="|${entry.method} · ${entry.author} · ${entry.reason ?: '메모 없음'}|"></small>
+          <small th:if="${entry.cancellation != null}" th:text="|입력 취소 · ${entry.cancelledBy} · ${entry.cancellation}|"></small>
+        </div>
+        <details th:if="${entry.cancellation == null and r.paid()}"><summary>오입력 취소</summary>
+          <form class="repair-fields" method="post" th:action="|${base}/receipts|">
+            <input type="hidden" name="version" th:value="${r.version}">
+            <input type="hidden" name="requestKey" th:value="${book.key()}">
+            <input type="hidden" name="originalId" th:value="${entry.id}">
+            <label class="field">취소 사유<input name="reason" maxlength="1000" required></label>
+            <button type="submit" class="button">이 수금 입력 취소</button>
+          </form>
+        </details>
+      </article>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><h2>연결된 A/S 비용</h2><a class="text-link" th:href="|${site}/costs|">현장 원장 보기 →</a></div>
+      <div class="panel-body repair-fields">
+        <p class="help">기존 비용을 연결하면 현장 원가에 중복으로 더하지 않습니다. 새 비용은 아래에서 등록하면 자동으로 연결됩니다.</p>
+        <div class="repair-buttons">
+          <a class="button compact" th:href="@{/customers/{p}/costs/new(p=${project.id},kind='LABOR',repairId=${r.id})}">＋ 인건비</a>
+          <a class="button compact" th:href="@{/customers/{p}/costs/new(p=${project.id},kind='OUTSOURCE',repairId=${r.id})}">＋ 외주비</a>
+          <a class="button compact" th:href="@{/customers/{p}/costs/new(p=${project.id},kind='EXPENSE',repairId=${r.id})}">＋ 경비</a>
+          <a class="button compact" th:href="|${site}/orders|">자재 입고 후 연결</a>
+        </div>
+        <p class="help" th:if="${book.linked.isEmpty()}">아직 연결된 비용이 없습니다.</p>
+      </div>
+      <article th:each="c : ${book.linked}" class="panel-body repair-row">
+        <div th:replace="~{repair-finance/line :: line(${c},false)}"></div>
+      </article>
+      <details class="panel-body">
+        <summary th:text="|기존 현장 비용 연결 · ${book.available.size()}건|"></summary>
+        <p class="help">다른 A/S에 연결된 비용과 취소된 비용은 제외합니다. 연결을 해제해도 현장 원장에 남습니다.</p>
+        <article th:each="c : ${book.available}" class="repair-row">
+          <div th:replace="~{repair-finance/line :: line(${c},true)}"></div>
+        </article>
+      </details>
+    </section>
+  </main>
+</div>
+</body></html>

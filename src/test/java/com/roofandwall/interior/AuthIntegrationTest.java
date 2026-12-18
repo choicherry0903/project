@@ -67,7 +67,7 @@ class AuthIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/", "/customers", "/customers/regform", "/customers/detail", "/aicounsult"})
+    @ValueSource(strings = {"/", "/home", "/alerts", "/inquiries", "/inquiries/new", "/customers", "/customers/regform", "/customers/detail", "/aicounsult"})
     void businessScreensRequireLogin(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));
@@ -77,7 +77,7 @@ class AuthIntegrationTest {
     void existingBcryptAccountLogsInCaseInsensitivelyAndScopesProjectsByStaffCompany() throws Exception {
         MockHttpSession session = (MockHttpSession) mvc.perform(formLogin().user(" OFFICE ").password(PASSWORD))
                 .andExpect(authenticated().withUsername("office"))
-                .andExpect(redirectedUrl("/aicounsult"))
+                .andExpect(redirectedUrl("/home"))
                 .andReturn().getRequest().getSession(false);
         SecurityContext context = (SecurityContext) session.getAttribute("SPRING_SECURITY_CONTEXT");
         assertThat(((StaffPrincipal) context.getAuthentication().getPrincipal()).getCompanyId()).isEqualTo(2);
@@ -95,7 +95,16 @@ class AuthIntegrationTest {
         String html = mvc.perform(get("/customers").session(session))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertThat(html).contains("우리 업체 현장", "테스트 직원").doesNotContain("다른 업체 현장");
-        mvc.perform(get("/login").session(session)).andExpect(redirectedUrl("/aicounsult"));
+        mvc.perform(get("/login").session(session)).andExpect(redirectedUrl("/home"));
+
+        jdbc.update("UPDATE interior_cms.staff_accounts SET company_id=1 WHERE id=1");
+        mvc.perform(get("/customers").session(session)).andExpect(status().isForbidden());
+        assertThat(session.isInvalid()).isTrue();
+        var renewed = (MockHttpSession) mvc.perform(formLogin().user("office").password(PASSWORD))
+                .andExpect(authenticated()).andReturn().getRequest().getSession(false);
+        var moved = mvc.perform(get("/customers").session(renewed)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(moved).contains("다른 업체 현장").doesNotContain("우리 업체 현장");
     }
 
     @ParameterizedTest
@@ -111,6 +120,31 @@ class AuthIntegrationTest {
         mvc.perform(formLogin().user("verified").password(PASSWORD)).andExpect(authenticated());
         mvc.perform(formLogin().user("office").password("incorrect"))
                 .andExpect(unauthenticated()).andExpect(redirectedUrl("/login?error"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/home", "/customers", "/customers/detail", "/aicounsult", "/alerts", "/briefing"})
+    void disablingAnAccountRevokesAnExistingSession(String url) throws Exception {
+        var session = (MockHttpSession) mvc.perform(formLogin().user("office").password(PASSWORD))
+                .andExpect(authenticated()).andReturn().getRequest().getSession(false);
+        jdbc.update("UPDATE interior_cms.staff_accounts SET active=FALSE WHERE id=1");
+        mvc.perform(get(url).session(session)).andExpect(status().isForbidden());
+        assertThat(session.isInvalid()).isTrue();
+    }
+
+    @Test
+    void revokingEmailVerificationBlocksWritesEvenWithAnExistingCsrfToken() throws Exception {
+        var session = (MockHttpSession) mvc.perform(formLogin().user("verified").password(PASSWORD))
+                .andExpect(authenticated()).andReturn().getRequest().getSession(false);
+        jdbc.update("UPDATE interior_cms.staff_accounts SET email_verified_at=NULL WHERE id=4");
+        mvc.perform(post("/customers/insertCustomer").session(session).with(csrf())
+                        .param("requestKey",java.util.UUID.randomUUID().toString())
+                        .param("customerName","등록 차단").param("customerPhone","010-1234-5678")
+                        .param("projectName","새 현장").param("siteAddress","서울"))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM interior_cms.customers WHERE company_id=2",Integer.class))
+                .isZero();
+        assertThat(session.isInvalid()).isTrue();
     }
 
     @Test

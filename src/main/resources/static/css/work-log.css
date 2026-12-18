@@ -1,0 +1,38 @@
+.log-page { overflow-wrap:anywhere; }
+.log-page .panel-heading, .log-body footer { gap:12px; flex-wrap:wrap; }
+.log-page .panel-heading .eyebrow { margin:0 0 3px; font-variant-numeric:tabular-nums; }
+.log-filters, .log-body footer { display:flex; align-items:center; }
+.log-filters { gap:4px; margin:0 0 14px; flex-wrap:wrap; }
+.log-filters a { padding:9px 13px; font-weight:600; border-radius:7px; }
+.log-filters a[aria-current] { background:#e0eee7; color:#145d48; }
+.log-filters span { margin-left:auto; color:#586d63; font-size:12px; }
+.log-entry { scroll-margin-top:16px; }
+.log-entry:target { border-color:#59957e; }
+.log-body, .log-problem { display:grid; gap:16px; grid-template-columns:minmax(0,1fr); }
+.log-body h3 { font-size:13px; color:var(--accent); margin:0 0 4px; }
+.log-body p { margin:0; white-space:pre-wrap; }
+.log-body footer { justify-content:space-between; color:#526a5f; padding-top:12px; border-top:1px solid var(--line); }
+.log-problem { background:#edf5f0; gap:8px; border-radius:9px; padding:16px; }
+.log-problem.is-open { background:#fff5e9; }
+.log-problem.is-open h3 { color:#924019; }
+.log-problem summary { cursor:pointer; font-weight:600; color:#774121; padding:8px 0; }
+.log-problem textarea { margin:0 0 10px; }
+.log-solution { padding:10px 0; border-top:1px solid #d0ded6; }
+.log-pictures { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:12px; }
+.log-pictures img { width:100%; display:block; aspect-ratio:4/3; object-fit:cover; border-radius:6px; }
+.log-pictures span { display:block; padding:6px 4px; font-size:12px; font-weight:600; }
+.log-picker { max-height:450px; overflow:auto; padding:6px; }
+.log-picker label { padding:4px; position:relative; border:2px solid transparent; border-radius:9px; cursor:pointer; }
+.log-picker label:has(:checked) { background:#e4f2e9; border-color:var(--accent); }
+.log-picker label:focus-within { outline:2px solid #59957e; }
+.log-picker input { accent-color:var(--accent); width:22px; height:22px; position:absolute; left:9px; top:8px; }
+.log-picker small { display:block; font-size:11px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.log-errors { flex-direction:column; gap:4px; }
+.log-errors span { color:inherit; }
+@media(max-width:900px) {
+  .log-page .form-grid { grid-template-columns:minmax(0,1fr); gap:16px; }
+  .log-page .button, .log-page summary { min-height:42px; }
+  .log-page input, .log-page select, .log-page textarea { font-size:16px; }
+  .log-pictures { grid-template-columns:repeat(auto-fill,minmax(105px,1fr)); gap:6px; }
+  .log-filters span { font-size:11px; }
+}

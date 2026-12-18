@@ -1,0 +1,26 @@
+.repair-money, .repair-report { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.repair-money .panel-heading { flex-wrap: wrap; min-height: 56px; }
+.repair-money .help { margin: 0; }
+.repair-money .field { font-size: 13px; font-weight: 600; }
+.repair-money .repair-alert { color: #8b3624; background: #fff1e8; }
+.repair-symptom { white-space: pre-wrap; margin: 0; padding: 14px 24px; }
+.repair-totals { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); border-top: 1px solid var(--line); }
+.repair-totals > div { display: grid; gap: 5px; padding: 15px; }
+.repair-totals > div:last-child { background: #e8f3ec; color: #145542; }
+.repair-totals strong { font-size: 17px; }
+.repair-money small, .repair-report small { display: block; color: #556b62; font-size: 12px; }
+.repair-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; align-items: start; }
+.repair-fields { display: grid; gap: 15px; }
+.repair-money summary, .repair-report summary, .repair-money button { cursor: pointer; }
+.repair-money summary, .repair-report summary { color: var(--accent); font-weight: 600; }
+.repair-money details[open] summary, .repair-report details[open] summary { margin-bottom: 14px; }
+.repair-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.repair-row { display: flex; flex-wrap: wrap; gap: 15px; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-block: 14px; }
+.repair-row > div { display: grid; gap: 5px; }
+@media (max-width: 850px) {
+  .repair-columns { grid-template-columns: 1fr; gap: 0; }
+  .repair-money .panel-body, .repair-money .panel-heading, .repair-symptom { padding: 14px; }
+  .repair-totals { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .repair-money input, .repair-money select { font-size: 16px; }
+  .repair-money .button { min-height: 44px; }
+}

@@ -1,0 +1,30 @@
+.drafts { overflow-wrap:anywhere; }
+.drafts [hidden] { display:none; }
+.drafts .page-header, .drafts .panel-heading { flex-wrap:wrap; gap:12px; }
+.drafts .panel-heading h2, .drafts h3 { font-size:17px; margin:0; }
+.drafts h3 { margin:16px 0 10px; }
+.drafts .help { display:block; line-height:1.6; margin:6px 0 12px; }
+.drafts .field { display:grid; font-size:14px; font-weight:600; gap:7px; min-width:0; }
+.draft-selection, .draft-record { display:grid; align-items:end; gap:14px; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto; }
+.draft-record { grid-template-columns:minmax(0,1fr) auto; margin-bottom:16px; }
+.drafts select { width:100%; max-width:100%; min-width:0; font-weight:400; }
+.draft-evidence, .draft-confirm, .draft-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+.draft-evidence { padding:16px; border-radius:10px; background:#f2f7f3; }
+.draft-evidence>div { flex:auto; }
+.draft-evidence .help, .drafts .panel-heading .help { margin:0; }
+.drafts textarea, .draft-preview { white-space:pre-wrap; width:100%; font:inherit; line-height:1.75; padding:16px; }
+.drafts textarea { resize:vertical; }
+.draft-preview { background:#f5f7f6; border-radius:10px; color:var(--ink); }
+.draft-actions { margin-top:10px; justify-content:end; font-size:13px; }
+.draft-confirm { border-top:1px solid var(--line); margin-top:16px; padding-top:16px; }
+.draft-confirm label { display:flex; align-items:center; gap:9px; font-size:14px; }
+.draft-confirm input[type=checkbox] { width:18px; height:18px; flex:none; accent-color:var(--accent); }
+.drafts #copy-state { margin-bottom:0; color:var(--accent); }
+.drafts #ai-section, .drafts #draft-text { scroll-margin-top:20px; }
+.drafts #suggestion-area { border-top:1px solid var(--line); margin-top:16px; }
+.drafts [aria-busy=true] #send-button { opacity:.65; cursor:wait; }
+@media (max-width:760px) {
+  .draft-selection, .draft-record { grid-template-columns:minmax(0,1fr); }
+  .draft-confirm .button { width:100%; }
+  .drafts textarea, .draft-preview { padding:12px; }
+}

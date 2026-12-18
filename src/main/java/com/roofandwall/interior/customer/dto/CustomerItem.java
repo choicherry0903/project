@@ -1,5 +1,6 @@
 package com.roofandwall.interior.customer.dto;
 
+import com.roofandwall.interior.tasks.TaskForm;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,6 +17,16 @@ public class CustomerItem {
     private String projectName;
     private String siteAddress;
     private String status;
+    private boolean onHold;
+    private String holdReason;
+    private String memo;
+    private String commonReason;
+    private Long salesId;
+    private Long siteManagerId;
+    private boolean addTask;
+    private TaskForm task = new TaskForm();
+    public static final List<String> STEPS = List.of("CONSULTATION", "SURVEY_SCHEDULED",
+            "ESTIMATING", "CONTRACTED", "IN_PROGRESS", "COMPLETED");
     private List<ConsultationItem> consultationItems = new ArrayList<>();
 
     /** Spring이 등록 폼의 입력값을 바인딩할 때 사용한다. */
@@ -94,7 +105,28 @@ public class CustomerItem {
         this.status = status;
     }
 
+    public boolean isOnHold() { return onHold; }
+    public void setOnHold(boolean onHold) { this.onHold = onHold; }
+    public String getHoldReason() { return holdReason; }
+    public void setHoldReason(String holdReason) { this.holdReason = holdReason; }
+    public String getMemo() { return memo; }
+    public void setMemo(String memo) { this.memo = memo; }
+    public String getCommonReason() { return commonReason; }
+    public void setCommonReason(String commonReason) { this.commonReason = commonReason; }
+    public Long getSalesId() { return salesId; }
+    public void setSalesId(Long salesId) { this.salesId = salesId; }
+    public Long getSiteManagerId() { return siteManagerId; }
+    public void setSiteManagerId(Long siteManagerId) { this.siteManagerId = siteManagerId; }
+    public boolean isAddTask() { return addTask; }
+    public void setAddTask(boolean addTask) { this.addTask = addTask; }
+    public TaskForm getTask() { return task; }
+    public void setTask(TaskForm task) { this.task = task; }
+
     public String statusLabel() {
+        return (onHold ? "보류 · " : "") + statusLabel(status);
+    }
+
+    public static String statusLabel(String status) {
         return switch (status == null ? "" : status) {
             case "CONSULTATION" -> "상담";
             case "SURVEY_SCHEDULED" -> "현장 확인 예정";
@@ -118,9 +150,19 @@ public class CustomerItem {
     /** consultationItems[0].category 형식의 각 상담 행을 받는다. */
     public static class ConsultationItem {
 
+        private long id;
+        private String author;
+        private String createdLabel;
         private String category;
         private String customCategory;
         private String content;
+
+        public long getId() { return id; }
+        public void setId(long id) { this.id = id; }
+        public String getAuthor() { return author; }
+        public void setAuthor(String author) { this.author = author; }
+        public String getCreatedLabel() { return createdLabel; }
+        public void setCreatedLabel(String createdLabel) { this.createdLabel = createdLabel; }
 
         public String getCategory() {
             return category;

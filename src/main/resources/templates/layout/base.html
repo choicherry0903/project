@@ -5,21 +5,64 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="${title} + ' | 지붕과벽 CMS'">지붕과벽 CMS</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/customers.css}">
+  <link rel="stylesheet" th:href="@{/css/history.css}">
+  <link rel="stylesheet" th:href="@{/css/work.css}">
+  <link rel="stylesheet" th:href="@{/css/assignment.css}">
+  <link rel="stylesheet" th:href="@{/css/tasks.css}">
+  <link rel="stylesheet" th:href="@{/css/inquiry.css}">
+  <link rel="stylesheet" th:href="@{/css/site.css}">
+  <th:block th:if="${careReady}">
+    <link rel="stylesheet" th:href="@{/css/care.css}">
+    <link rel="stylesheet" th:href="@{/css/completion.css}">
+    <link rel="stylesheet" th:href="@{/css/repair.css}">
+    <link rel="stylesheet" th:if="${financeReady}" th:href="@{/css/repair-finance.css}">
+    <link rel="stylesheet" th:href="@{/css/briefing.css}">
+    <link rel="stylesheet" th:href="@{/css/draft.css}">
+    <th:block th:if="${financeAdmin}">
+      <link rel="stylesheet" th:href="@{/css/analytics.css}">
+      <link rel="stylesheet" th:href="@{/css/performance.css}">
+      <link rel="stylesheet" th:href="@{/css/analysis-operations.css}">
+    </th:block>
+  </th:block>
+  <link rel="stylesheet" th:href="@{/css/photo.css}">
+  <link rel="stylesheet" th:href="@{/css/measurement.css}">
+  <link rel="stylesheet" th:href="@{/css/estimate.css}">
+  <link rel="stylesheet" th:href="@{/css/estimate-form.css}">
+  <link rel="stylesheet" th:href="@{/css/contract.css}">
+  <link rel="stylesheet" th:href="@{/css/payment.css}">
+  <link rel="stylesheet" th:href="@{/css/collections.css}">
+  <th:block th:if="${operationsReady}">
+    <link rel="stylesheet" th:href="@{/css/operations.css}">
+    <link rel="stylesheet" th:href="@{/css/schedule.css}">
+    <link rel="stylesheet" th:href="@{/css/order.css}">
+    <link rel="stylesheet" th:href="@{/css/work-log.css}">
+  </th:block>
+  <th:block th:if="${financeReady}">
+    <link rel="stylesheet" th:href="@{/css/costs.css}">
+    <link rel="stylesheet" th:href="@{/css/expense.css}">
+    <link rel="stylesheet" th:href="@{/css/report.css}">
+  </th:block>
 </head>
 <body>
 <aside class="sidebar" th:fragment="sidebar(active)">
-  <a class="brand" th:href="@{/aicounsult}"><span class="brand-mark" aria-hidden="true">집</span><span>지붕과벽<small>업무 관리</small></span></a>
+  <a class="brand" th:href="@{/home}"><span class="brand-mark" aria-hidden="true">집</span><span>지붕과벽<small>업무 관리</small></span></a>
   <p class="nav-label">WORKSPACE</p>
   <nav aria-label="주요 메뉴">
+    <a th:if="${workReady}" th:href="@{/home}" th:classappend="${active == 'home'} ? 'active'" th:attr="aria-current=${active == 'home' ? 'page' : null}"><span class="nav-number">⌂</span>홈</a>
     <a th:href="@{/aicounsult}" th:classappend="${active == 'ai'} ? 'active'" th:attr="aria-current=${active == 'ai' ? 'page' : null}"><span class="nav-number">01</span>AI 상담 정리</a>
     <a th:href="@{/customers}" th:classappend="${active == 'list'} ? 'active'" th:attr="aria-current=${active == 'list' ? 'page' : null}"><span class="nav-number">02</span>고객</a>
     <a th:href="@{/customers/detail}" th:classappend="${active == 'detail'} ? 'active'" th:attr="aria-current=${active == 'detail' ? 'page' : null}"><span class="nav-number">03</span>고객 상세</a>
+    <a th:if="${workReady}" th:href="@{/inquiries}" th:classappend="${active == 'inquiries'} ? 'active'" th:attr="aria-current=${active == 'inquiries' ? 'page' : null}"><span class="nav-number">04</span>빠른 상담</a>
+    <a th:if="${workReady}" th:href="@{/alerts}" th:classappend="${active == 'alerts'} ? 'active'" th:attr="aria-current=${active == 'alerts' ? 'page' : null}"><span class="nav-number">05</span>업무 알림</a>
+    <a th:if="${operationsReady}" th:href="@{/schedule}" th:classappend="${active == 'schedule'} ? 'active'" th:attr="aria-current=${active == 'schedule' ? 'page' : null}"><span class="nav-number">06</span>공사 일정</a>
+    <a th:if="${operationsReady}" th:href="@{/workers}" th:classappend="${active == 'workers'} ? 'active'" th:attr="aria-current=${active == 'workers' ? 'page' : null}"><span class="nav-number">07</span>작업자 관리</a>
+    <a th:if="${financeReady}" th:href="@{/finance}" th:classappend="${active == 'finance'} ? 'active'" th:attr="aria-current=${active == 'finance' ? 'page' : null}"><span class="nav-number">08</span>경영 현황</a>
   </nav>
   <div class="session-tools">
     <p><strong th:text="${currentStaff.displayName}">직원</strong>님</p>
     <form th:action="@{/logout}" method="post"><button class="button compact" type="submit">로그아웃</button></form>
   </div>
-  <div class="sidebar-note"><span class="status-dot"></span>초기 화면 구성<small>업무 흐름을 확인하는 단계입니다.</small></div>
 </aside>
 <div class="notice" th:fragment="notice"><strong>화면 준비 중</strong><span>입력 항목과 화면 구성을 확인할 수 있습니다. 조회·저장·AI 정리 기능은 아직 제공하지 않습니다.</span></div>
 </body>

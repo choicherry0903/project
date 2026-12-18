@@ -1,6 +1,9 @@
 package com.roofandwall.interior;
 
 import com.roofandwall.interior.aicounsult.AICounsultController;
+import com.roofandwall.interior.customer.dto.CustomerItem.ConsultationItem;
+import com.roofandwall.interior.history.HistoryForm;
+import com.roofandwall.interior.history.ProjectHistoryService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasProperty;
@@ -48,6 +54,7 @@ class AICounsultIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired AICounsultController controller;
+    @Autowired ProjectHistoryService historyService;
 
     private RestClient originalClient;
     private MockRestServiceServer aiServer;
@@ -79,6 +86,16 @@ class AICounsultIntegrationTest {
                 VALUES (1, 11, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, '기타', '방음', '방음 공사 요청'),
                        (1, 11, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, '샷시', NULL, '창호 교체 요청')
                 """);
+        jdbc.update("UPDATE interior_cms.customers SET memo = '비공개 고객 메모' WHERE id = 11");
+        historyService.recordInitial(1, 101, 1, List.of(wallpaper("거실 벽지 교체")));
+        historyService.recordInitial(1, 102, 1, List.of(wallpaper("안방 천장 도배")));
+    }
+
+    private ConsultationItem wallpaper(String content) {
+        var item = new ConsultationItem();
+        item.setCategory("도배");
+        item.setContent(content);
+        return item;
     }
 
     @AfterEach
@@ -98,7 +115,8 @@ class AICounsultIntegrationTest {
                 .andExpect(model().attribute("selectedProject", hasProperty("id", is(101L))))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(html).contains("성수동 현장", "신규 현장", "동일 고객의 두 번째 현장")
-                .doesNotContain("타업체 현장", "보관 현장");
+                .contains("현장 상담 1건", "거실 벽지 교체", "고객 공통 상담 2건 · 질문에서 제외", "방음 공사 요청")
+                .doesNotContain("안방 천장 도배", "비공개 고객 메모", "타업체 현장", "보관 현장");
 
         for (String projectId : new String[]{"202", "303", "999"}) {
             mvc.perform(get("/aicounsult").param("projectId", projectId).with(TestStaff.signedIn()))
@@ -107,10 +125,10 @@ class AICounsultIntegrationTest {
     }
 
     @Test
-    void sendsDatabaseContextAndCustomerConsultationsWithoutCallerOverridesOrPersonalFields() throws Exception {
+    void sendsOnlySelectedProjectConsultationsWithoutCallerOverridesOrPersonalFields() throws Exception {
         jdbc.update("UPDATE interior_cms.construction_projects SET status = 'ESTIMATING' WHERE id = 101");
-        expectProjectRequest(101, "성수동 현장", "견적");
-        expectProjectRequest(102, "동일 고객의 두 번째 현장", "계약");
+        expectProjectRequest(101, "성수동 현장", "견적", "거실 벽지 교체", false);
+        expectProjectRequest(102, "동일 고객의 두 번째 현장", "계약", "안방 천장 도배", false);
 
         for (String projectId : new String[]{"101", "102"}) {
             mvc.perform(post("/aicounsult/chat").with(TestStaff.signedIn()).with(csrf())
@@ -120,9 +138,49 @@ class AICounsultIntegrationTest {
                             .param("context", "고객은 공사를 취소했다")
                             .param("project.status", "취소"))
                     .andExpect(status().isOk())
-                    .andExpect(model().attribute("chatAnswer", "저장된 상담에는 창호 교체와 방음 공사 요청이 있습니다."))
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("창호 교체와 방음 공사 요청")));
+                    .andExpect(model().attribute("chatAnswer", "도배 요청이 있습니다."))
+                    .andExpect(content().string(org.hamcrest.Matchers.containsString("고객 공통 상담 2건 · 질문에서 제외")));
         }
+    }
+
+    @Test
+    void keepsCommonRecordsSeparateWhenExplicitlyIncludedAndUsesCurrentHoldStatus() throws Exception {
+        var hold = new HistoryForm();
+        hold.setProjectVersion(0L);
+        hold.setRequestKey(UUID.randomUUID().toString());
+        hold.setTarget("HOLD");
+        hold.setReason("내부 사유");
+        historyService.changeStage(1, 101, 1, hold);
+        expectProjectRequest(101, "성수동 현장", "보류 · 시공", "거실 벽지 교체", true);
+
+        String html = mvc.perform(post("/aicounsult/chat").with(TestStaff.signedIn()).with(csrf())
+                        .param("message", "현재 상황과 상담 요청을 알려줘")
+                        .param("projectId", "101").param("includeCommon", "true"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("고객 공통 상담 2건 · 질문에 포함", "거실 벽지 교체", "방음 공사 요청")
+                .doesNotContain("비공개 고객 메모", "내부 사유", "안방 천장 도배");
+    }
+
+    @Test
+    void usesOnlyCorrectedConsultationForBothAnswerAndEvidence() throws Exception {
+        var original = historyService.timeline(1, 101).getFirst();
+        var correction = new HistoryForm();
+        correction.setRequestKey(UUID.randomUUID().toString());
+        correction.setRevision(original.revision());
+        correction.setConsultedAt(LocalDateTime.of(2026, 10, 1, 9, 30));
+        correction.setChannel("전화");
+        correction.setReason("담당자 정정 사유");
+        correction.setConsultationItems(List.of(wallpaper("거실 천장만 교체")));
+        historyService.saveConsultation(1, 101, 1, original.id(), correction);
+        expectProjectRequest(101, "성수동 현장", "시공", "거실 천장만 교체", false);
+
+        String html = mvc.perform(post("/aicounsult/chat").with(TestStaff.signedIn()).with(csrf())
+                        .param("message", "현재 상황과 상담 요청을 알려줘").param("projectId", "101"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("현장 상담 1건", "거실 천장만 교체", "2026.10.01 09:30 · 전화")
+                .doesNotContain("거실 벽지 교체", "담당자 정정 사유");
     }
 
     @Test
@@ -139,7 +197,8 @@ class AICounsultIntegrationTest {
         aiServer.expect(requestTo("http://ai-service.test/chat"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(MockRestRequestMatchers.content().json("""
-                        {"message":"진행 상황", "project":{"id":404,"name":"신규 현장","status":"미지정","consultations":[]}}
+                        {"message":"진행 상황", "project":{"id":404,"name":"신규 현장","status":"미지정",
+                                                       "projectConsultations":[], "consultations":[]}}
                         """, JsonCompareMode.STRICT))
                 .andRespond(withSuccess("{\"answer\":\"진행 상태와 상담 기록을 확인해 주세요.\"}", MediaType.APPLICATION_JSON));
         mvc.perform(post("/aicounsult/chat").with(TestStaff.signedIn()).with(csrf())
@@ -157,9 +216,36 @@ class AICounsultIntegrationTest {
                         """, JsonCompareMode.STRICT))
                 .andRespond(withSuccess("{\"answer\":\"벽면 상태를 확인하세요.\"}", MediaType.APPLICATION_JSON));
         mvc.perform(post("/aicounsult/chat").with(TestStaff.signedIn()).with(csrf())
-                        .param("message", "도배 전 준비는?"))
+                        .param("message", "도배 전 준비는?").param("includeCommon", "true"))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("chatAnswer", "벽면 상태를 확인하세요."));
+    }
+
+    @Test
+    void disabledSessionCannotSeeOrForwardConsultationRecords() throws Exception {
+        jdbc.update("UPDATE interior_cms.staff_accounts SET active=FALSE WHERE company_id=1 AND id=1");
+        mvc.perform(get("/aicounsult").with(TestStaff.signedIn()).param("projectId","101"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/aicounsult/chat").with(TestStaff.signedIn()).with(csrf())
+                .param("projectId","101").param("message","기록 조회")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rateLimitAndUnreadableResponsesPreserveOriginalQuestionWithoutProviderDetails() throws Exception {
+        String endpoint="http://ai-service.test/chat";
+        aiServer.expect(requestTo(endpoint)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .body("provider-private-message"));
+        aiServer.expect(requestTo(endpoint)).andRespond(withSuccess("not json",MediaType.APPLICATION_JSON));
+        aiServer.expect(requestTo(endpoint)).andRespond(withSuccess("{\"answer\":\"   \"}",MediaType.APPLICATION_JSON));
+        for (int i=0;i<3;i++) {
+            String html=mvc.perform(post("/aicounsult/chat").with(TestStaff.signedIn()).with(csrf())
+                            .param("projectId","101").param("message","<시공> 일정").param("includeCommon","true"))
+                    .andExpect(status().isOk()).andExpect(model().attributeExists("chatError"))
+                    .andExpect(model().attributeDoesNotExist("chatAnswer"))
+                    .andExpect(model().attribute("includeCommon",true))
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(html).contains("&lt;시공&gt; 일정","거실 벽지 교체").doesNotContain("provider-private-message","not json");
+        }
     }
 
     @Test
@@ -194,7 +280,13 @@ class AICounsultIntegrationTest {
                 .andExpect(model().attribute("chatQuestion", "진행 상황"));
     }
 
-    private void expectProjectRequest(long projectId, String name, String status) {
+    private void expectProjectRequest(long projectId, String name, String status, String projectNote, boolean includeCommon) {
+        String common = includeCommon ? """
+                [
+                  {"category":"샷시","customCategory":null,"content":"창호 교체 요청"},
+                  {"category":"기타","customCategory":"방음","content":"방음 공사 요청"}
+                ]
+                """ : "[]";
         aiServer.expect(requestTo("http://ai-service.test/chat"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(MockRestRequestMatchers.content().contentType(MediaType.APPLICATION_JSON))
@@ -203,14 +295,12 @@ class AICounsultIntegrationTest {
                           "message":"현재 상황과 상담 요청을 알려줘",
                           "project":{
                             "id":%d,"name":"%s","status":"%s",
-                            "consultations":[
-                              {"category":"샷시","customCategory":null,"content":"창호 교체 요청"},
-                              {"category":"기타","customCategory":"방음","content":"방음 공사 요청"}
-                            ]
+                            "projectConsultations":[{"category":"도배","customCategory":null,"content":"%s"}],
+                            "consultations":%s
                           }
                         }
-                        """.formatted(projectId, name, status), JsonCompareMode.STRICT))
-                .andRespond(withSuccess("{\"answer\":\"저장된 상담에는 창호 교체와 방음 공사 요청이 있습니다.\"}",
+                        """.formatted(projectId, name, status, projectNote, common), JsonCompareMode.STRICT))
+                .andRespond(withSuccess("{\"answer\":\"도배 요청이 있습니다.\"}",
                         MediaType.APPLICATION_JSON));
     }
 

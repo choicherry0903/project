@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="summary" th:if="${assignment != null}" class="assignment-summary">
+  <span>영업 담당 <strong th:text="${assignment.salesName ?: '미배정'}"></strong></span>
+  <span>현장 담당 <strong th:text="${assignment.siteManagerName ?: '미배정'}"></strong></span>
+  <a class="text-link" th:href="@{/customers/{id}/assign(id=${form.id})}">담당자 변경</a>
+</div>
+</body>
+</html>

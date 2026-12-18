@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head(${title})}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main class="main-content contract-view" id="main" th:with="root=@{/customers/{p}/contract(p=${project.id})}">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+        <h1 th:text="${title}"></h1>
+      </div>
+      <a th:href="${root}" class="button">계약 관리</a>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'contract')}"></nav>
+    <form id="contract-form" th:object="${draft}" method="post"
+          th:action="${change} ? |${root}/changes/new| : |${root}/new|"
+          th:attr="data-start=${change ? account.total() : quote.total}, data-paid=${change ? account.paid() : 0}">
+      <input type="hidden" th:field="*{requestKey}">
+      <div class="notice error-alert" role="alert" th:if="${#fields.hasAnyErrors()}">
+        <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+        <a class="text-link" th:if="${conflict}" target="_blank" rel="noopener" th:href="${root}">현재 계약 확인 ↗</a>
+      </div>
+      <div class="contract-columns">
+        <div>
+          <section class="panel" th:unless="${change}">
+            <div class="panel-heading">
+              <h2>최초 계약 조건</h2>
+              <a class="text-link" target="_blank" rel="noopener"
+                 th:href="@{/customers/{p}/estimates/{id}(p=${project.id},id=${quote.id})}" th:text="|${quote.revision}차 견적 보기 ↗|"></a>
+            </div>
+            <div class="panel-body form-grid">
+              <input type="hidden" th:field="*{estimateId}">
+              <input type="hidden" th:field="*{customerVersion}">
+              <input type="hidden" th:field="*{projectVersion}">
+              <div class="contract-party full-row">
+                <strong th:text="|${project.customerName} · ${project.customerPhone}|"></strong>
+                <span th:text="|${project.projectName} · ${project.siteAddress}|"></span>
+              </div>
+              <div class="field full-row">
+                <label for="issuer">시공 업체와 연락처</label>
+                <input th:field="*{issuer}" required maxlength="200">
+              </div>
+              <div class="field">
+                <label for="startDate">공사 시작일</label><input type="date" th:field="*{startDate}" required>
+              </div>
+              <div class="field">
+                <label for="endDate">공사 종료일</label><input type="date" th:field="*{endDate}" required>
+              </div>
+              <div class="field full-row">
+                <label for="scope">공사 범위</label>
+                <textarea th:field="*{scope}" required rows="3" maxlength="2000" placeholder="합의한 시공 공간과 공정을 입력하세요."></textarea>
+              </div>
+              <div class="field full-row">
+                <label for="excludedWork">제외 사항 (선택)</label>
+                <textarea th:field="*{excludedWork}" rows="2" maxlength="2000"></textarea>
+              </div>
+              <div class="field full-row">
+                <label for="specialTerms">특약 (선택)</label>
+                <textarea th:field="*{specialTerms}" rows="3" maxlength="2000" placeholder="자재 변경, 비용 분담 등 합의한 조건"></textarea>
+              </div>
+            </div>
+          </section>
+          <section class="panel" th:if="${change}">
+            <div class="panel-heading"><h2>변경 내용</h2></div>
+            <div class="panel-body result-fields">
+              <input type="hidden" th:field="*{version}">
+              <div class="field">
+                <label for="estimateId">기준 견적</label>
+                <select th:field="*{estimateId}" required>
+                  <option value="">최초 계약 견적 또는 수정한 확정 견적 선택</option>
+                  <option th:each="e : ${choices}" th:value="${e.id}" th:text="|${e.revision}차 · ${e.amount()}원 · ${e.state()}|"></option>
+                </select>
+                <p class="help">변경 근거로 남을 견적입니다. 금액은 실제로 합의한 차액을 입력하세요.</p>
+              </div>
+              <div class="field">
+                <label for="direction">변경 구분</label>
+                <select th:field="*{direction}" required>
+                  <option value="">선택해 주세요</option>
+                  <option value="ADD">추가</option>
+                  <option value="DEDUCT">감액</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="reason">변경 사유</label>
+                <textarea th:field="*{reason}" rows="4" required maxlength="1000" placeholder="예) 안방 천장 도배를 추가하고 자재비와 인건비를 반영"></textarea>
+              </div>
+            </div>
+          </section>
+          <section class="panel" th:if="${change and !account.plans.isEmpty()}">
+            <div class="panel-heading">
+              <h2>수금 계획 반영</h2>
+              <a class="text-link" target="_blank" rel="noopener" th:href="@{/customers/{p}/payments(p=${project.id})}">수금 현황 ↗</a>
+            </div>
+            <div class="panel-body result-fields">
+              <div class="field">
+                <label for="planId">수금 회차</label>
+                <select th:field="*{planId}" required>
+                  <option value="">변경할 회차 선택</option>
+                  <option th:each="plan : ${account.plans}" th:value="${plan.id}" th:attr="data-available=${plan.remaining()}"
+                          th:text="|${plan.name} · ${plan.dueDate} · 미수 ${#numbers.formatInteger(plan.remaining(),1,'COMMA')}원|"></option>
+                  <option value="0" th:if="${account.plans.size() < planLimit}">추가금 새 회차 만들기</option>
+                </select>
+                <p class="help">선택한 회차의 미수금까지만 감액할 수 있습니다. 전액 감액으로 0원이 되면 거래 내역이 없는 회차는 삭제됩니다.</p>
+              </div>
+              <div class="field" id="contract-due">
+                <label for="dueDate">새 회차 수금 예정일</label><input type="date" th:field="*{dueDate}">
+              </div>
+            </div>
+          </section>
+        </div>
+        <section class="panel">
+          <div class="panel-heading"><h2>금액과 고객 동의</h2></div>
+          <div class="panel-body result-fields">
+            <div class="contract-basis" th:unless="${change}">
+              <span>기준 견적금액</span><b th:text="|${quote.amount()}원|"></b>
+            </div>
+            <div class="contract-basis" th:if="${change}">
+              <span>현재 계약금액</span><b th:text="|${#numbers.formatInteger(account.total(),1,'COMMA')}원|"></b>
+              <span>실입금액</span><b th:text="|${#numbers.formatInteger(account.paid(),1,'COMMA')}원|"></b>
+            </div>
+            <div class="field">
+              <label for="amount" th:text="${change ? '변경 금액 (원)' : '합의한 계약금액 (원)'}"></label>
+              <input type="text" th:field="*{amount}" inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19" required>
+              <p class="help" th:text="${change ? '증감액만 양수로 입력하세요.' : '세금 포함 총액을 입력하세요. 계약금액은 원본 견적에 영향을 주지 않습니다.'}"></p>
+            </div>
+            <div class="contract-result">
+              <span th:text="${change ? '변경 후 계약금액' : '최초 계약금액'}"></span>
+              <output id="contract-output" for="amount" aria-live="polite">—</output>
+            </div>
+            <div class="field">
+              <label for="consentedAt">고객 동의 일시 (한국 시간)</label>
+              <input type="datetime-local" th:field="*{consentedAt}" th:max="${now}" required>
+            </div>
+            <div class="field">
+              <label for="consentMethod">동의 방법</label>
+              <input th:field="*{consentMethod}" list="contract-methods" placeholder="예) 서면 서명, 카카오톡 답신" maxlength="200" required>
+              <datalist id="contract-methods"><option>서면 서명</option><option>전자 서명</option><option>카카오톡 답신</option><option>문자 답신</option><option>이메일 답신</option><option>전화</option></datalist>
+            </div>
+            <p class="help" th:if="${change and account.plans.isEmpty()}">수금 계획이 없습니다. 변경을 저장한 후 새 계약금액으로 계획을 설정할 수 있습니다.</p>
+            <p class="help">이미 받은 동의를 기록합니다. 저장해도 현장 진행 단계는 유지됩니다.</p>
+            <div class="form-actions">
+              <a class="button" th:href="${root}">취소</a>
+              <button class="button primary" type="submit" th:disabled="${conflict == true}" th:text="${change ? '변경 저장' : '계약 등록'}"></button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </form>
+  </main>
+</div>
+<script>
+(() => {
+  const form = document.querySelector('#contract-form');
+  const {amount, direction, planId, dueDate, startDate, endDate} = form.elements;
+  const output = document.querySelector('#contract-output');
+  const base = BigInt(form.dataset.start);
+  const paid = BigInt(form.dataset.paid);
+  function preview() {
+    const deduct = direction?.value === 'DEDUCT';
+    if (endDate) endDate.min = startDate.value;
+    if (planId) {
+      const next = planId.querySelector('[value="0"]');
+      if (next) {
+        if (deduct && next.selected) planId.value = '';
+        next.disabled = deduct;
+      }
+      dueDate.required = planId.value === '0';
+      dueDate.disabled = !dueDate.required;
+      document.querySelector('#contract-due').hidden = !dueDate.required;
+    }
+    amount.setCustomValidity('');
+    output.textContent = '—';
+    if (!/^[0-9]{1,19}$/.test(amount.value) || (direction && !direction.value)) return;
+    const entered = BigInt(amount.value);
+    const result = direction ? base + (deduct ? -entered : entered) : entered;
+    let error = '';
+    if (entered < 1n || result < 1n) error = '금액은 1원 이상이어야 합니다.';
+    else if (result > 9223372036854775807n) error = '금액이 저장 범위를 초과했습니다.';
+    else if (result < paid) error = '이미 입금된 금액보다 작습니다.';
+    else if (deduct && planId?.value && entered > BigInt(planId.selectedOptions[0].dataset.available))
+      error = '선택한 회차의 미수금을 초과합니다.';
+    output.textContent = error || result.toLocaleString('ko-KR') + '원';
+    amount.setCustomValidity(error);
+  }
+  form.addEventListener('input', preview);
+  form.addEventListener('change', preview);
+  window.addEventListener('pageshow', preview);
+  preview();
+})();
+</script>
+</body>
+</html>

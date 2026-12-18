@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('지급 관리')}"></head>
+<body><a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('finance')}"></aside>
+  <main id="main" class="main-content costs">
+    <header class="page-header">
+      <div><p class="eyebrow">경영 현황 · 업체 전체</p><h1>지급 관리</h1></div>
+      <a class="button" th:href="@{/finance}">경영 현황</a>
+    </header>
+    <form class="panel filter-bar" th:action="@{/finance/settlements}" method="get">
+      <label class="field search-field">지급처 또는 현장<input type="search" name="q" th:value="${q}" placeholder="작업자, 업체 또는 현장명"></label>
+      <label class="field">대상<select name="late">
+        <option value="false">전체 미지급</option><option value="true" th:selected="${late}">기한 초과</option>
+      </select></label>
+      <button class="button primary" type="submit">조회</button>
+      <a class="button" th:href="@{/finance/settlements}">초기화</a>
+    </form>
+    <div class="cost-stats">
+      <div><span>지급처</span><strong th:text="|${balances.size()}곳|"></strong></div>
+      <div><span>미지급금</span><strong th:text="${totals.won(totals.remaining())}"></strong></div>
+      <div th:classappend="${totals.overdue.signum()>0?'late-cost':''}"><span>기한 지난 미지급금</span><strong th:text="${totals.won(totals.overdue)}"></strong></div>
+    </div>
+    <p class="help">조회 결과의 미지급 잔액을 표시합니다. 인건비는 작업자별로, 나머지는 지급처 이름별로 묶습니다. 항목을 선택하면 해당 비용에 지급 내역을 기록할 수 있습니다.</p>
+    <p class="panel empty-state" th:if="${balances.isEmpty()}">해당하는 미지급금이 없습니다.</p>
+    <section class="panel" th:each="b : ${balances}">
+      <div class="panel-heading">
+        <h2><span th:text="${b.party.payee ?: '지급처 미기록'}"></span> <span th:if="${b.party.worker}" class="badge" th:text="${b.party.worker}"></span></h2>
+        <strong th:text="${totals.won(b.totals.remaining())}"></strong>
+      </div>
+      <a class="cost-account" th:each="item : ${b.items}" th:href="${item.path()}">
+        <div><b th:text="${item.site}"></b><small th:text="|${item.kind()} · ${item.title}|"></small></div>
+        <span th:classappend="${item.late(today)?'late-cost':''}"
+              th:text="${item.due==null?'예정일 미정':(item.late(today)?'지급 지연 · ':'지급 예정 · ')+item.due.toString()}"></span>
+        <strong th:text="|${totals.won(item.remaining())} →|"></strong>
+      </a>
+    </section>
+  </main>
+</div></body></html>

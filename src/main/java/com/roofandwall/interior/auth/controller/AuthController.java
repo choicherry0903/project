@@ -8,6 +8,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class AuthController {
     @GetMapping("/login")
     public String login(Principal principal) {
-        return principal == null ? "auth/login" : "redirect:/aicounsult";
+        return principal == null ? "auth/login" : "redirect:/home";
     }
 }

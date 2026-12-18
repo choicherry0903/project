@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('현장 원가·수익')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('finance')}"></aside>
+  <main id="main" class="main-content costs" th:with="site=@{/customers/{id}(id=${project.id})}">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="|${project.customerName} · ${project.projectName}|"></p><h1>원가·수익</h1></div>
+      <div class="form-actions">
+        <a class="button" th:href="|${site}/profit/budget|">예산 설정</a>
+        <a class="button primary" th:href="|${site}/profit|">공정별 손익 보기 →</a>
+      </div>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'costs')}"></nav>
+    <div class="cost-stats">
+      <div><span>누적 원가</span><strong th:text="${totals.won(totals.amount)}"></strong></div>
+      <div><span>지급 완료액</span><strong th:text="${totals.won(totals.paid)}"></strong></div>
+      <div><span>미지급금</span><strong th:text="${totals.won(totals.remaining())}"></strong></div>
+      <div th:classappend="${totals.overdue.signum()>0?'late-cost':''}"><span>기한 지난 미지급금</span><strong th:text="${totals.won(totals.overdue)}"></strong></div>
+    </div>
+    <div class="cost-menu">
+      <h2>비용 원장</h2>
+      <div class="form-actions">
+        <a class="button compact" th:href="|${site}/orders|">발주·입고</a>
+        <a class="button compact" th:href="|${site}/costs/new?kind=LABOR|">＋ 인건비</a>
+        <a class="button compact" th:href="|${site}/costs/new?kind=OUTSOURCE|">＋ 외주비</a>
+        <a class="button compact primary" th:href="|${site}/costs/new?kind=EXPENSE|">＋ 경비</a>
+      </div>
+    </div>
+    <p class="help">자재비는 반품을 뺀 순입고액입니다. 지급 기록은 미지급 잔액에 반영되며 실제 송금은 별도로 진행해 주세요.</p>
+    <div class="panel empty-state" th:if="${entries.isEmpty()}">
+      <h3>기록된 비용이 없습니다.</h3><p>자재를 입고하거나 인건비·외주비·경비를 등록해 주세요.</p>
+    </div>
+    <article class="panel cost-entry" th:each="c : ${entries}" th:id="|cost-${c.id}|" th:with="route=|${site}/costs/${c.id}|">
+      <div class="cost-notices" th:if="${actionId==c.id}">
+        <div class="notice" role="status" th:if="${success}" th:text="${success}"></div>
+        <div class="notice late-cost" role="alert" th:if="${problem}" th:text="${problem}"></div>
+      </div>
+      <div class="panel-heading">
+        <div>
+          <small th:text="|${c.incurred} · ${c.kind()} · ${c.process ?: '공정 미기록'}|"></small>
+          <h3 th:text="${c.title ?: c.kind()}"></h3>
+          <span th:text="${c.payee ?: '지급처 미기록'}"></span>
+        </div>
+        <div class="cost-right">
+          <span class="badge" th:classappend="${c.late(today)?'late-cost':''}" th:text="${c.state()}"></span>
+          <strong th:text="${totals.won(c.amount)}"></strong>
+        </div>
+      </div>
+      <div class="panel-body">
+        <p th:if="${c.worker!=null and c.rate!=null}" th:text="|일당 ${totals.won(c.rate)} · ${c.half?'반일':'전일'} · 연장 수당 ${totals.won(c.overtime)}|"></p>
+        <p class="cost-memo" th:if="${c.memo}" th:text="${c.memo}"></p>
+        <p th:if="${c.voided}" class="late-cost" th:text="|취소 사유 · ${c.voidReason}|"></p>
+        <p th:unless="${c.managed()}" class="late-cost">이전 등록 내역의 출처를 확인할 수 없어 집계와 지급 처리에서 제외했습니다.</p>
+        <div class="cost-links">
+          <small th:if="${c.author}" th:text="|등록 ${c.author}|"></small>
+          <a class="text-link" th:if="${repairLinks[c.id]!=null}" th:href="|${site}/repairs/${repairLinks[c.id]}/finance|" th:text="|A/S #${repairLinks[c.id]} 정산|"></a>
+          <a class="text-link" th:if="${c.orderId!=null}" th:href="|${site}/orders#order-${c.orderId}|">발주·반품 보기</a>
+          <a class="text-link" th:if="${c.schedule!=null}" th:href="|${site}/schedules#schedule-${c.schedule}|">공사 일정</a>
+          <a class="text-link" th:if="${c.log!=null}" th:href="|${site}/logs#log-${c.log}|">작업일지</a>
+          <a class="text-link" target="_blank" rel="noopener" th:if="${c.receipt}" th:href="|${route}/receipt|">영수증 보기 ↗</a>
+        </div>
+        <div class="cost-payments" th:if="${c.active()}">
+          <span>지급 <b th:text="${totals.won(c.paid)}"></b></span>
+          <span>잔액 <b th:text="${totals.won(c.remaining())}"></b></span>
+          <span th:if="${c.remaining()>0}" th:classappend="${c.late(today)?'late-cost':''}"
+                th:text="${c.due==null?'예정일 미정':(c.late(today)?'지급 지연 · ':'지급 예정 · ')+c.due.toString()}"></span>
+        </div>
+        <details th:if="${c.remaining()>0}">
+          <summary>지급 기록</summary>
+          <form method="post" th:action="|${route}/payments|">
+            <input type="hidden" name="version" th:value="${c.version}">
+            <input type="hidden" name="requestKey" th:value="${c.key()}">
+            <label>지급일<input type="date" name="paidDate" required th:min="${c.incurred.toString()}" th:max="${today.toString()}" th:value="${today.toString()}"></label>
+            <label>이번 지급액 (원)<input name="amount" inputmode="numeric" required maxlength="25" th:value="${c.remaining()}"></label>
+            <label>메모 (선택)<input name="memo" maxlength="500" placeholder="이체 은행, 증빙 등"></label>
+            <button class="button primary" type="submit">지급 기록 저장</button>
+          </form>
+        </details>
+        <details th:if="${c.remaining()>0}">
+          <summary>지급 예정일 설정</summary>
+          <form method="post" th:action="|${route}/due|">
+            <input type="hidden" name="version" th:value="${c.version}">
+            <label>예정일 (비우면 미정)<input type="date" name="dueDate" th:min="${c.incurred.toString()}" th:value="${c.due?.toString()}"></label>
+            <button class="button" type="submit">예정일 저장</button>
+          </form>
+        </details>
+        <details th:unless="${c.payments.isEmpty()}">
+          <summary th:text="|지급 이력 ${c.payments.size()}건|"></summary>
+          <div class="cost-history" th:each="paid : ${c.payments}">
+            <div><strong th:text="${totals.won(paid.amount)}"></strong>
+              <span th:text="|${paid.date} · ${paid.author}|"></span>
+              <span th:if="${paid.memo}" th:text="${paid.memo}"></span>
+            </div>
+            <small th:if="${paid.cancelled()}" th:text="|기록 취소 · ${paid.cancelledBy} · ${paid.reason}|"></small>
+            <details th:unless="${paid.cancelled()}">
+              <summary>지급 기록 취소</summary>
+              <form method="post" th:action="|${route}/cancel|">
+                <input type="hidden" name="version" th:value="${c.version}">
+                <input type="hidden" name="paymentId" th:value="${paid.id}">
+                <label>오입력 사유<input name="reason" maxlength="500" required></label>
+                <button class="button" type="submit">지급 취소 확정</button>
+              </form>
+            </details>
+          </div>
+        </details>
+        <details th:if="${c.active() and c.category!='MATERIAL' and c.paid==0}">
+          <summary class="late-cost">비용 등록 취소</summary>
+          <form method="post" th:action="|${route}/cancel|">
+            <input type="hidden" name="version" th:value="${c.version}">
+            <label>취소 사유<input name="reason" maxlength="500" required></label>
+            <button class="button" type="submit">비용 취소 확정</button>
+          </form>
+        </details>
+      </div>
+    </article>
+    <a class="text-link" th:href="@{/finance/settlements}">전체 현장 미지급금 보기 →</a>
+  </main>
+</div></body></html>

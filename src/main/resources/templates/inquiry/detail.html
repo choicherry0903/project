@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('빠른 상담 상세')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('inquiries')}"></aside>
+  <main id="main" class="main-content inquiry-page">
+    <header class="page-header">
+      <div><p class="eyebrow"><a th:href="@{/inquiries}">빠른 상담</a> &gt; 상세</p>
+        <h1 th:text="${entry.name}">고객명</h1>
+        <a class="text-link" th:href="|tel:${entry.digits()}|" th:text="${entry.phone}">연락처</a>
+      </div>
+      <a class="button" th:href="@{/inquiries}">상담 목록</a>
+    </header>
+    <section class="panel" th:if="${unsaved != null}" th:object="${form}" aria-labelledby="unsaved-title">
+      <div class="panel-body">
+        <div class="notice error-alert" role="alert">
+          <ul><li th:each="error : ${#fields.globalErrors()}" th:text="${error}"></li></ul>
+        </div>
+        <div class="field">
+          <label id="unsaved-title" for="unsaved">저장되지 않은 입력 내용</label>
+          <textarea id="unsaved" readonly rows="8" th:text="${unsaved}"></textarea>
+        </div>
+        <div class="form-actions">
+          <p class="help">이 화면을 닫기 전에 필요한 내용을 복사해 전환된 현장에 등록해 주세요.</p>
+          <a class="button primary" th:href="@{/customers(projectId=${entry.projectId})}" target="_blank" rel="noopener">현장 열기 (새 탭)</a>
+        </div>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="inquiry-summary">
+      <div class="panel-heading">
+        <h2 id="inquiry-summary">접수 내용</h2>
+        <span class="badge" th:text="${entry.projectId == null ? '전환 전' : '전환 완료'}"></span>
+      </div>
+      <div class="panel-body">
+        <dl class="inquiry-summary">
+          <div><dt>접수 일시</dt><dd th:text="${entry.received}"></dd></div>
+          <div><dt>접수자</dt><dd th:text="${entry.author}"></dd></div>
+          <div><dt>유입 경로</dt><dd th:text="${entry.source ?: '미입력'}"></dd></div>
+          <div>
+            <dt>영업 담당자</dt>
+            <dd>
+              <span th:text="${entry.manager ?: '미지정'}"></span>
+              <a th:if="${entry.projectId == null}" class="text-link" th:href="@{/inquiries/{id}/assign(id=${entry.id})}">담당자 변경</a>
+            </dd>
+          </div>
+        </dl>
+        <p class="inquiry-memo" th:text="${entry.memo ?: '등록된 상담 메모가 없습니다.'}"></p>
+      </div>
+    </section>
+    <div class="form-actions" th:if="${entry.projectId != null and unsaved == null}">
+      <p class="help">전환된 현장에서 상담 이력과 후속 업무를 확인할 수 있습니다.</p>
+      <a class="button primary" th:href="@{/customers(projectId=${entry.projectId})}" th:text="|${entry.projectName} 현장 열기|">현장 열기</a>
+    </div>
+    <th:block th:if="${entry.projectId == null}">
+      <section th:replace="~{tasks/list :: inquiryTasks}"></section>
+      <form id="customer-registration-form" method="post" th:action="@{/inquiries/{id}/convert(id=${entry.id})}" th:object="${form}">
+        <div class="notice error-alert" role="alert" th:if="${#fields.hasAnyErrors()}">
+          <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+        </div>
+        <section class="panel" aria-labelledby="convert-title">
+          <div class="panel-heading"><h2 id="convert-title">현장으로 전환</h2></div>
+          <div class="panel-body form-grid">
+            <div class="field">
+              <label for="projectName">현장명 *</label>
+              <input th:field="*{projectName}" maxlength="100" required placeholder="예) 마포 아파트 욕실 공사">
+            </div>
+            <div class="field">
+              <label for="siteAddress">현장 주소 *</label>
+              <input th:field="*{siteAddress}" maxlength="200" required placeholder="상세 주소를 포함해 입력하세요">
+            </div>
+            <div class="field">
+              <label for="siteManagerId">현장 담당자</label>
+              <select th:field="*{siteManagerId}">
+                <option value="">미배정</option>
+                <option th:each="person : ${taskStaff}" th:value="${person.id}" th:text="${person.name}"></option>
+              </select>
+            </div>
+            <p class="help full-row">이 고객에게 새 현장을 등록하고 접수한 상담 메모와 후속 업무를 연결합니다. 기존 영업 담당자는 그대로 유지됩니다.</p>
+          </div>
+        </section>
+        <details class="inquiry-extra" th:open="${!form.consultationItems.isEmpty()}">
+          <summary>현장 전환 시 추가 상담 기록</summary>
+          <section th:replace="~{customer/customer-registration :: consultationFields}"></section>
+        </details>
+        <div th:replace="~{tasks/fields :: optional(${form.task},${form.addTask})}"></div>
+        <div class="form-actions">
+          <button type="submit" id="insert-customer" class="button primary">현장으로 전환</button>
+        </div>
+      </form>
+      <template th:replace="~{customer/customer-registration :: rowTemplate}"></template>
+      <script th:replace="~{customer/customer-registration :: registrationScript}"></script>
+    </th:block>
+  </main>
+</div>
+</body>
+</html>

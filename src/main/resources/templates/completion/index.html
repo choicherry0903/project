@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('준공 점검')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main class="main-content completion" id="main" th:with="site=@{/customers/{p}(p=${project.id})},root=${site+'/completion'}">
+    <header class="page-header"><div>
+      <p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+      <h1>준공 점검</h1>
+    </div><span class="completion-state" th:text="${item==null?'점검 전':item.label()}"></span></header>
+    <nav th:replace="~{site/nav :: tabs(${project},'completion')}"></nav>
+    <p class="notice" th:if="${message}" role="status" th:text="${message}"></p>
+    <p class="notice error-alert" th:if="${error}" role="alert" th:text="${error}"></p>
+    <section class="panel">
+      <div class="panel-heading"><h2>현장 확인 사항</h2><span class="badge" th:text="${project.statusLabel()}"></span></div>
+      <div class="completion-checks">
+        <a th:href="|${site}/schedules|" th:classappend="${checks.schedules>0?'attention':''}">
+          미완료 일정 <strong th:text="|${checks.schedules}건 →|"></strong></a>
+        <a th:href="|${site}/logs?open=true|" th:classappend="${checks.issues>0?'attention':''}">
+          미해결 문제 <strong th:text="|${checks.issues}건 →|"></strong></a>
+        <a th:href="|${site}/payments|">미수금 <strong th:text="|${checks.balance} →|"></strong></a>
+        <a th:href="|${site}/photos?phase=AFTER|" th:classappend="${checks.after==0?'attention':''}">
+          시공 후 사진 <strong th:text="|${checks.after}장 →|"></strong></a>
+      </div>
+    </section>
+    <p th:if="${!available}" class="notice">보류 또는 취소된 현장입니다. <a class="text-link" th:href="|${site}/stage|">진행 단계 확인 →</a></p>
+    <section class="panel" th:if="${available and (item==null or item.canRequest())}">
+      <div class="panel-heading"><h2 th:text="${item?.status=='REVISION'?'보완 후 재점검':'완료 항목 점검'}"></h2></div>
+      <form class="panel-body result-fields" method="post" th:action="|${root}/request|">
+        <input type="hidden" name="inspectionId" th:value="${item?.id}">
+            <input type="hidden" name="version" th:value="${item?.version}">
+        <input type="hidden" name="requestKey" th:value="${key}">
+        <div class="completion-feedback" th:if="${item?.status=='REVISION'}">
+          <strong>관리자 보완 요청</strong><p th:text="${item.feedback}"></p>
+        </div>
+        <div class="completion-items">
+          <label><input type="checkbox" name="scopeChecked" th:checked="${input?.scopeChecked}" value="true" required>약정한 공사 범위 이행</label>
+          <label><input type="checkbox" name="finishChecked" th:checked="${input?.finishChecked}" value="true" required>마감 및 하자 점검</label>
+          <label><input type="checkbox" name="utilitiesChecked" th:checked="${input?.utilitiesChecked}" value="true" required>설비 작동 및 기능 점검</label>
+          <label><input type="checkbox" name="cleanupChecked" th:checked="${input?.cleanupChecked}" value="true" required>청소 및 잔여 자재 정리</label>
+        </div>
+        <label class="field">점검 메모 (내부용)
+          <textarea rows="3" name="note" maxlength="1000" th:text="${input?.note}" placeholder="보완한 내용과 남은 일정이 있다면 적어 주세요."></textarea>
+        </label>
+        <div class="form-actions"><button class="button primary" type="submit" th:text="${item?.status=='REVISION'?'재점검 요청':'준공 점검 요청'}"></button></div>
+      </form>
+    </section>
+    <section class="panel" th:if="${item!=null and item.pending()}">
+      <div class="panel-heading"><h2>관리자 검토</h2><small th:text="|${item.requester} · ${item.requested} 요청|"></small></div>
+      <div class="panel-body result-fields">
+        <strong>공사 범위 · 마감 · 설비 · 정리 점검 완료</strong>
+        <p th:if="${item.note!=null}" th:text="${item.note}"></p>
+        <form th:if="${financeAdmin and available}" class="result-fields" method="post" th:action="|${root}/review|">
+          <input type="hidden" name="inspectionId" th:value="${item?.id}">
+            <input type="hidden" name="version" th:value="${item?.version}">
+          <label class="field">검토 의견 (보완 요청 시 필수)
+            <textarea name="feedback" rows="3" maxlength="1000" th:text="${input?.feedback}"></textarea>
+          </label>
+          <div class="form-actions">
+            <button type="submit" name="decision" value="REVISION" class="button">보완 요청</button>
+            <button type="submit" name="decision" value="APPROVED" class="button primary">점검 승인</button>
+          </div>
+        </form>
+        <p th:unless="${financeAdmin}" class="help">관리자가 승인하면 고객 인수인계를 기록할 수 있습니다.</p>
+      </div>
+    </section>
+    <section class="panel" th:if="${item!=null and item.approved() and available}">
+      <div class="panel-heading"><h2>고객 확인과 인수인계</h2><small th:text="|${item.reviewer} 승인 · ${item.approval()}|"></small></div>
+      <form class="panel-body form-grid" method="post" th:action="|${root}/finish|">
+        <input type="hidden" name="inspectionId" th:value="${item?.id}">
+            <input type="hidden" name="version" th:value="${item?.version}">
+        <input type="hidden" name="customerVersion" th:value="${project.customerVersion}">
+        <input type="hidden" name="projectVersion" th:value="${project.projectVersion}">
+        <div class="full-row"><strong th:text="|${project.customerName} · ${project.customerPhone}|"></strong>
+          <p th:text="${project.siteAddress}"></p></div>
+        <label class="field">고객 확인 일시 (한국 시간)
+          <input type="datetime-local" name="completedAt" th:value="${input?.completedAt ?: now}" required>
+        </label>
+        <label class="field">고객 확인 방법
+          <input name="confirmationMethod" th:value="${input?.confirmationMethod}" placeholder="예) 현장 대면 확인" maxlength="100" required>
+        </label>
+        <label class="field full-row">시공사와 연락처
+          <input name="issuer" th:value="${input?.issuer ?: checks.issuer}" required maxlength="2000">
+        </label>
+        <label class="field full-row">인수인계 내용 (고객 전달용)
+          <textarea name="handoverNote" rows="4" required maxlength="2000" th:text="${input?.handoverNote}" placeholder="관리 방법, 전달 물품과 주의 사항을 적어 주세요."></textarea>
+        </label>
+        <label class="completion-confirm full-row"><input type="checkbox" name="confirmed" value="true" required>
+          고객 확인과 인수인계를 마쳤습니다. 저장하면 현장이 완료·AS 단계로 변경됩니다.</label>
+        <div class="form-actions full-row"><button class="button primary">인수인계 및 준공 완료</button></div>
+      </form>
+    </section>
+    <section class="panel" th:if="${item!=null and item.done()}">
+      <div class="panel-heading"><h2>인수인계 완료</h2><small th:text="|${item.confirmedBy} 기록 · 고객 확인 ${item.completion()}|"></small></div>
+      <div class="panel-body result-fields">
+        <strong th:text="|${item.customer} · ${item.method}|"></strong><p th:text="${item.handover}"></p>
+        <div class="completion-files">
+          <a class="button" th:if="${briefingReady}" th:href="@{/drafts(projectId=${project.id},kind='COMPLETION')}">준공 안내 초안</a>
+          <a class="button" th:href="|${root}/pdf/completion|">공사 완료 확인서 PDF</a>
+          <a class="button" th:href="|${root}/pdf/handover|">인수인계 확인서 PDF</a>
+          <a class="button" th:unless="${warranties.isEmpty()}" th:href="|${root}/pdf/warranty|">보증기간 안내서 PDF</a>
+        </div>
+        <p class="help">문서에는 수기 서명란이 있습니다. 고객에게 직접 전달해 주세요.</p>
+        <details>
+          <summary>시공 전후 사진 보고서</summary>
+          <p th:if="${gallery.photos.isEmpty()}">현장 사진에 시공 전 또는 시공 후 사진을 먼저 등록하세요.</p>
+          <form id="photo-report" th:unless="${gallery.photos.isEmpty()}" method="get" th:action="|${root}/pdf/photos|">
+            <input type="hidden" name="selection" value="true">
+            <p class="help">고객에게 전달할 사진을 1~24장 선택하세요. 같은 공간의 전후 사진을 함께 배치합니다.
+              준공 후 등록한 사진은 직접 선택해야 보고서에 포함됩니다.</p>
+            <div class="completion-gallery">
+              <label th:each="p : ${gallery.photos}"><input type="checkbox" name="photoIds" th:value="${p.id}" th:checked="${gallery.defaults.contains(p.id)}">
+                <img loading="lazy" th:src="|${site}/photos/${p.id}/thumbnail|" alt=""><span th:text="${p.label()}"></span>
+              </label>
+            </div>
+            <div class="form-actions">
+              <output aria-live="polite" class="help"></output>
+              <button class="button primary" type="submit">시공 전후 사진 보고서 PDF</button>
+            </div>
+          </form>
+        </details>
+      </div>
+    </section>
+    <section class="panel" th:if="${item!=null and (item.approved() or item.done())}">
+      <div class="panel-heading"><h2>공종별 보증</h2><span class="badge" th:text="|${warranties.size()}건|"></span></div>
+      <div class="panel-body result-fields">
+        <details th:each="w : ${warranties}" th:open="${input?.warrantyId==w.id}">
+          <summary th:text="|${w.process} · ${w.start} ~ ${w.end}|"></summary>
+          <div th:replace="~{:: warrantyForm(${w})}"></div>
+        </details>
+        <details th:open="${warranties.isEmpty() or (attempt=='warranty' and input?.warrantyId==null)}">
+          <summary>＋ 보증 추가</summary>
+          <div th:fragment="warrantyForm(w)">
+          <form class="completion-warranty" method="post" th:action="|${root}/warranty|" th:with="retry=${attempt=='warranty' and input.warrantyId==w?.id}">
+            <input type="hidden" name="inspectionId" th:value="${item?.id}">
+            <input type="hidden" name="version" th:value="${item?.version}">
+            <input th:if="${w!=null}" type="hidden" name="warrantyId" th:value="${w.id}">
+            <label class="field">공종
+              <input name="processName" th:value="${retry ? input.processName : w?.process}" maxlength="50" placeholder="예) 도배" required>
+            </label>
+            <label class="field">보증 시작일
+              <input type="date" name="startsOn" th:value="${retry ? input.startsOn : w?.start}" required>
+            </label>
+            <label class="field">보증 만료일
+              <input type="date" name="endsOn" th:value="${retry ? input.endsOn : w?.end}" required>
+            </label>
+            <label class="field full-row">보증 범위와 제외 조건
+              <textarea name="terms" maxlength="1000" rows="3" required th:text="${retry ? input.terms : w?.terms}"></textarea>
+            </label>
+            <div class="form-actions full-row">
+              <button class="button primary" type="submit" th:text="${w==null ? '보증 등록' : '보증 수정'}"></button>
+            </div>
+          </form>
+          </div>
+        </details>
+      </div>
+    </section>
+    <section class="panel" th:unless="${inspections.isEmpty()}">
+      <div class="panel-heading"><h2>점검 이력</h2></div>
+      <article class="panel-body" th:each="past : ${inspections}">
+        <strong th:text="${past.label()}"></strong> <small th:text="|${past.requester} 요청 · ${past.requested}|"></small>
+        <p th:if="${past.note!=null}" th:text="${past.note}"></p>
+        <small th:if="${past.reviewer!=null}" th:text="|${past.reviewer} 검토 · ${past.approvedAt==null ? past.updated : past.approval()}|"></small>
+        <p th:if="${past.feedback!=null}" th:text="${past.feedback}"></p>
+      </article>
+    </section>
+  </main>
+</div>
+<script>
+  const report = document.querySelector('#photo-report');
+  if (report) {
+    const refresh = () => {
+      const count = report.querySelectorAll('input:checked').length;
+      report.querySelector('output').textContent = count + '장 선택 · 최대 24장';
+      report.querySelector('button').disabled = count === 0 || count > 24;
+    };
+    report.addEventListener('change', refresh);
+    refresh();
+  }
+</script>
+</body>
+</html>

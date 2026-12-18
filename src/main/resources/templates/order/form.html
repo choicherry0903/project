@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('발주 등록')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main class="main-content order-view" id="main" th:with="root=@{/customers/{p}/orders(p=${project.id})}">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+        <h1>발주 등록</h1></div>
+
+      <a class="button" th:href="${root}">자재·발주 목록</a>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'orders')}"></nav>
+
+    <form id="order-form" th:object="${draft}" method="post" th:action="|${root}/new|" th:attr="data-limit=${limit}">
+      <input type="hidden" th:field="*{requestKey}">
+      <div class="notice error-alert" role="alert" th:if="${#fields.hasAnyErrors()}">
+        <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+        <a class="text-link" th:href="${root}" target="_blank" rel="noopener">저장된 내역 확인 ↗</a>
+      </div>
+
+      <section class="panel">
+        <div class="panel-heading"><h2>공급처 및 입고 일정</h2></div>
+        <div class="panel-body form-grid">
+          <div class="field"><label for="supplierName">공급처</label><input th:field="*{supplierName}" required maxlength="200"></div>
+          <div class="field"><label for="expectedDate">입고 예정일</label><input type="date" th:field="*{expectedDate}" required></div>
+          <div class="field full-row"><label for="memo">발주 메모 (선택)</label><textarea th:field="*{memo}" rows="2" maxlength="1000" placeholder="배송 위치, 담당자 연락처, 요청 사항 등"></textarea></div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><h2>발주 품목</h2><button class="button compact" type="button" data-add>＋ 품목 추가</button></div>
+        <div class="panel-body">
+          <p class="help">견적 품목을 고르면 분류·이름·단위와 필요 수량을 불러옵니다. 구매 단위가 다르면 수량을 직접 환산해 주세요. 판매 단가는 복사하지 않습니다.</p>
+          <div id="order-rows">
+            <fieldset class="order-line" th:each="row, idx : *{items}">
+              <legend th:text="|품목 ${idx.count}|"></legend>
+              <div class="order-fields">
+                <label>참고 견적 (선택)
+                  <select data-key="estimateItemId" th:name="|items[${idx.index}].estimateItemId|">
+                    <option value="">견적 불러오기</option>
+                    <option th:each="s : ${sources}" th:value="${s.id}" th:selected="${row.estimateItemId == s.id}"
+                            th:attr="data-category=${s.category},data-name=${s.name},data-unit=${s.unit},data-quantity=${s.quantity}"
+                            th:text="|${s.revision}차 ${s.confirmed ? '확정본' : '초안'} · ${s.name} · ${s.quantity == '' ? '수량 미정' : s.quantity} ${s.unit}|"></option>
+                  </select>
+                </label>
+                <label>자재 선택
+                  <select data-key="materialId" th:name="|items[${idx.index}].materialId|">
+                    <option value="">직접 입력</option>
+                    <option th:each="m : ${catalog}" th:value="${m.id}" th:selected="${row.materialId == m.id}"
+                            th:attr="data-unit=${m.unit}" th:text="${m.label()}"></option>
+                  </select>
+                </label>
+              </div>
+              <div class="order-manual">
+                <div class="order-fields three">
+                  <label>분류<input data-key="category" th:name="|items[${idx.index}].category|" th:value="${row.category}" placeholder="예) 도배" maxlength="50"></label>
+                  <label>자재명<input data-key="name" th:name="|items[${idx.index}].name|" th:value="${row.name}" placeholder="예) 실크벽지" maxlength="200"></label>
+                  <label>단위<input data-key="unit" th:name="|items[${idx.index}].unit|" th:value="${row.unit}" placeholder="예) 롤" maxlength="20"></label>
+                </div>
+                <p class="help">직접 입력한 자재는 동일한 일반 자재가 없으면 업체 공용 목록에 판매 단가 0원으로 추가됩니다.</p>
+              </div>
+              <div class="order-fields three">
+                <label>필요 수량<input data-key="requiredQuantity" th:name="|items[${idx.index}].requiredQuantity|" th:value="${row.requiredQuantity}" inputmode="decimal" maxlength="13" required></label>
+                <label>발주 수량<input data-key="quantity" th:name="|items[${idx.index}].quantity|" th:value="${row.quantity}" inputmode="decimal" maxlength="13" required></label>
+                <label>구매 단가 (원)<input data-key="unitCost" th:name="|items[${idx.index}].unitCost|" th:value="${row.unitCost}" inputmode="numeric" maxlength="25" required></label>
+              </div>
+              <div class="order-title">
+                <button type="button" class="button compact" data-remove>품목 삭제</button>
+                <output></output>
+              </div>
+            </fieldset>
+          </div>
+          <p class="help" id="order-feedback" role="status"></p>
+          <button class="button compact" type="button" data-add>＋ 품목 추가</button>
+        </div>
+        <div class="order-summary"><div>예상 발주액 <small>발주 수량 × 구매 단가를 품목별로 원 단위 반올림</small></div><output id="order-total" aria-live="polite">—</output></div>
+      </section>
+      <div class="form-actions"><p class="help">공급처로 자동 발송되지 않습니다.</p>
+        <a class="button" th:href="${root}">취소</a><button class="button primary" type="submit">발주 등록</button>
+      </div>
+    </form>
+  </main>
+</div>
+<script>
+(() => {
+  const form = document.querySelector('#order-form');
+  const rows = document.querySelector('#order-rows');
+  const feedback = document.querySelector('#order-feedback');
+  const field = (row,key) => row.querySelector('[data-key="'+key+'"]');
+  const won = n => n.toLocaleString('ko-KR') + '원';
+  const max = 9223372036854775807n;
+  function units(value) {
+    if (!/^[0-9]{1,10}([.][0-9]{1,2})?$/.test(value)) return 0n;
+    const [whole,part=''] = value.split('.');
+    return BigInt(whole + part.padEnd(2,'0'));
+  }
+  function refresh() {
+    let total = 0n, valid = true;
+    Array.from(rows.children).forEach((row,index) => {
+      row.querySelector('legend').textContent = '품목 ' + (index+1);
+      row.querySelectorAll('[data-key]').forEach(el => el.name = 'items['+index+'].'+el.dataset.key);
+      row.querySelector('[data-remove]').disabled = rows.children.length === 1;
+      const material = field(row,'materialId');
+      const direct = !material.value;
+      row.querySelector('.order-manual').hidden = !direct;
+      row.querySelectorAll('.order-manual input').forEach(el => { el.disabled = !direct; el.required = direct; });
+      const quantity = units(field(row,'quantity').value.trim());
+      const required = units(field(row,'requiredQuantity').value.trim());
+      const rawCost = field(row,'unitCost').value.trim();
+      const price = /^(?:[0-9]{1,19}|[0-9]{1,3}(?:,[0-9]{3}){1,6})$/.test(rawCost) ? BigInt(rawCost.replaceAll(',','')) : null;
+      const output = row.querySelector('output');
+      if (!quantity || price === null || price > max) {
+        output.textContent = '발주 수량과 구매 단가 확인';
+        valid = false;
+      } else {
+        const cost = (quantity * price + 50n) / 100n;
+        total += cost;
+        output.textContent = (quantity < required ? '필요 수량보다 적음 · ' : '') + won(cost);
+      }
+    });
+    document.querySelector('#order-total').textContent = !valid ? '—' : total > max ? '금액 범위 초과' : won(total);
+  }
+  rows.addEventListener('change',e => {
+    const source = e.target;
+    if (source.dataset.key === 'estimateItemId' && source.value) {
+      const row = source.closest('fieldset'), data = source.selectedOptions[0].dataset;
+      field(row,'materialId').value = '';
+      ['category','name','unit'].forEach(k => field(row,k).value = data[k]);
+      field(row,'requiredQuantity').value = data.quantity || '';
+      field(row,'quantity').value = data.quantity || '';
+      field(row,'unitCost').value = '';
+    }
+    if (source.dataset.key === 'materialId') {
+      const row = source.closest('fieldset');
+      const quote = field(row,'estimateItemId').selectedOptions[0].dataset;
+      if (source.value && quote.unit && source.selectedOptions[0].dataset.unit !== quote.unit) {
+        field(row,'requiredQuantity').value = '';
+        field(row,'quantity').value = '';
+        feedback.textContent = '견적과 구매 단위가 다릅니다. 필요한 수량과 발주 수량을 다시 입력하세요.';
+      }
+      field(row,'unitCost').value = '';
+    }
+    refresh();
+  });
+  rows.addEventListener('input',refresh);
+  form.querySelectorAll('[data-add]').forEach(button => button.addEventListener('click',() => {
+    if (rows.children.length >= Number(form.dataset.limit)) {
+      feedback.textContent = '품목은 ' + form.dataset.limit + '개까지 등록할 수 있습니다.';
+      return;
+    }
+    const row = rows.firstElementChild.cloneNode(true);
+    row.querySelectorAll('input,select').forEach(input => input.value = '');
+    rows.appendChild(row);
+    refresh();
+    field(row,'estimateItemId').focus();
+  }));
+  rows.addEventListener('click',e => {
+    if (!e.target.matches('[data-remove]') || rows.children.length === 1) return;
+    const row = e.target.closest('fieldset'), next = row.nextElementSibling || row.previousElementSibling;
+    row.remove();
+    refresh();
+    field(next,'estimateItemId').focus();
+  });
+  refresh();
+})();
+</script>
+</body></html>

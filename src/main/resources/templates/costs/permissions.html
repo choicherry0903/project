@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('직원 권한 관리')}"></head>
+<body><a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('finance')}"></aside>
+  <main id="main" class="main-content costs">
+    <header class="page-header">
+      <div><p class="eyebrow">경영 현황 · 관리자 전용</p><h1>원가·정산 권한</h1></div>
+      <a class="button" th:href="@{/finance}">경영 현황</a>
+    </header>
+    <div role="alert" th:if="${problem}" class="notice late-cost" th:text="${problem}"></div>
+    <div role="status" th:if="${success}" class="notice" th:text="${success}"></div>
+    <section class="panel">
+      <div class="panel-heading"><h2>활성 직원</h2><span class="badge" th:text="|${members.size()}명|"></span></div>
+      <div class="panel-body">
+        권한을 부여하면 업체 전체의 손익·일당·영수증을 조회하고 예산, 원가, 반품과 지급 내역을 등록하거나 정정할 수 있습니다.
+        직원 권한은 관리자만 변경할 수 있습니다.
+      </div>
+      <div class="cost-account" th:each="m : ${members}">
+        <strong th:text="${m.name}"></strong>
+        <span th:text="${m.admin?'관리자':(m.enabled?'원가·정산 허용':'기본 업무만 허용')}"></span>
+        <span class="badge" th:if="${m.admin}">항상 허용</span>
+        <form method="post" th:unless="${m.admin}" th:action="@{/finance/permissions/{id}(id=${m.id})}">
+          <input type="hidden" name="version" th:value="${m.version}">
+          <input type="hidden" name="enabled" th:value="${!m.enabled}">
+          <button class="button compact" type="submit" th:text="${m.enabled?'권한 회수':'권한 부여'}"></button>
+        </form>
+      </div>
+    </section>
+  </main>
+</div></body></html>

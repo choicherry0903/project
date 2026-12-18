@@ -1,0 +1,39 @@
+.report, .report-home { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.report .panel-heading, .report-home .panel-heading { flex-wrap:wrap; gap:12px; }
+.report-values { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; padding:22px 24px; }
+.report-values > div { display:grid; align-content:start; gap:5px; }
+.report-values span, .report small { color:#567068; font-size:12px; }
+.report-values strong { color:#1d604e; font-size:clamp(17px,1.55vw,24px); line-height:1.45; }
+.report-home strong, .report-secondary strong { font-size:17px; }
+.report-secondary { border-top:1px solid var(--line); background:#fafcfb; }
+.report-note { color:#546b61; margin:0; padding:0 24px 14px; font-size:13px; }
+.panel-heading + .report-note { padding-top:15px; }
+.report-month, .report-choose, .report-budget { display:flex; align-items:end; gap:12px; }
+.report-month { align-items:center; }
+.report-month input { height:38px; padding:5px 10px; width:165px; }
+.report-choose .field { flex:1; }
+.report-budget { border-top:1px solid var(--line); padding-top:14px; justify-content:space-between; align-items:center; }
+.report-budget small, .report-row small { display:block; }
+.report-budget label { width:min(48%,330px); }
+.report-row { display:grid; grid-template-columns:1.3fr repeat(3,minmax(0,1fr)); gap:16px; padding:17px 24px; border-top:1px solid var(--line); align-items:center; text-align:right; }
+.report-row > :first-child { text-align:left; min-width:0; }
+.report a.report-row:hover { background:#e8f4eb; }
+.report .is-low { background:#fff5e9; color:#8f421e; }
+.report-row em { font-style:normal; font-size:12px; font-weight:600; }
+.report-head { padding-block:10px; background:#f6f9f7; color:#51695d; font-size:12px; }
+.report-total { background:#edf5f0; }
+@media (max-width:1000px) {
+  .report-values { grid-template-columns:repeat(2,minmax(0,1fr)); padding:18px; }
+  .report-note { padding-inline:18px; }
+  .report-row { gap:8px; padding:14px 18px; }
+}
+@media (max-width:620px) {
+  .report-row { grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,1fr)); padding:13px 10px; gap:6px; font-size:12px; }
+  .report a.report-row { grid-template-columns:1fr 1fr; padding:16px; font-size:14px; }
+  .report a.report-row > :nth-child(3) { text-align:left; }
+  .report-choose { flex-direction:column; align-items:stretch; }
+  .report-choose select, .report form input { font-size:16px; }
+  .report-month { width:100%; }
+  .report-month input { flex:1; }
+  .report .button { min-height:40px; }
+}

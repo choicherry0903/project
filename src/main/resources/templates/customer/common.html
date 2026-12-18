@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<details class="panel common-records" th:fragment="records" th:open="${!historyReady}">
+  <summary><strong>고객 공통</strong> <span th:text="|현장 미지정 상담 ${form.consultationItems.size()}건|"></span>
+    <span th:if="${form.memo != null}" class="badge">메모 있음</span></summary>
+  <div class="panel-body">
+    <h3>공통 메모</h3>
+    <p th:text="${form.memo ?: '등록한 메모가 없습니다.'}"></p>
+    <a class="text-link" th:href="@{/customers/{id}/edit(id=${form.id})}">메모 및 공통 상담 수정</a>
+    <div th:each="row : ${form.consultationItems}" class="common-entry">
+      <strong th:text="${row.category == '기타' ? row.customCategory : row.category}"></strong>
+      <small th:text="|${row.author} · ${row.createdLabel} 최초 작성|"></small>
+      <p th:text="${row.content}"></p>
+    </div>
+    <details th:if="${!commonChanges.isEmpty()}" class="common-entry">
+      <summary th:text="|공통 상담 원문 및 변경 이력 ${commonChanges.size()}건|"></summary>
+      <article th:each="change : ${commonChanges}" class="common-entry">
+        <small th:text="|원문 · ${change.originalAuthor} · ${change.originalTime}|"></small>
+        <p th:text="${change.original}"></p>
+        <small th:text="|변경 · ${change.editor} · ${change.time}|"></small>
+        <p th:text="${change.change}"></p>
+        <strong th:text="|사유 · ${change.reason}|"></strong>
+      </article>
+    </details>
+  </div>
+</details>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('빠른 상담')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('inquiries')}"></aside>
+  <main id="main" class="main-content inquiry-page">
+    <header class="page-header">
+      <div><h1>빠른 상담</h1><p class="description">현장명과 주소가 확인되면 접수한 상담을 현장으로 전환하세요.</p></div>
+      <a class="button primary" th:href="@{/inquiries/new}">빠른 상담 접수</a>
+    </header>
+    <form role="search" class="customer-search" th:action="@{/inquiries}" method="get">
+      <div class="field search-field">
+        <label for="q">상담 검색</label>
+        <input type="search" name="q" id="q" th:value="${q}" placeholder="고객명, 연락처, 상담 메모">
+      </div>
+      <div class="field"><label for="state">현장 전환</label>
+        <select name="state" id="state"><option value="">전체</option>
+          <option value="open" th:selected="${state == 'open'}">전환 전</option>
+          <option value="converted" th:selected="${state == 'converted'}">전환 완료</option>
+        </select>
+      </div>
+      <button class="button primary" type="submit">검색</button>
+      <a class="button" th:href="@{/inquiries}">초기화</a>
+    </form>
+    <section class="panel" aria-labelledby="inquiry-list">
+      <div class="panel-heading"><h2 id="inquiry-list">상담 목록</h2><span class="badge" th:text="|${entries.size()}건|">0건</span></div>
+      <div class="empty-state" th:if="${entries.isEmpty()}">
+        <h3 th:text="${q.isEmpty() and state.isEmpty() ? '아직 접수된 상담이 없습니다.' : '검색 조건에 맞는 상담이 없습니다.'}"></h3>
+        <a class="text-link" th:href="@{/inquiries/new}">빠른 상담 접수</a>
+      </div>
+      <a class="inquiry-row" th:each="item : ${entries}" th:href="@{/inquiries/{id}(id=${item.id})}">
+        <span class="inquiry-contact">
+          <strong th:text="${item.name}"></strong>
+          <small th:text="${item.phone}"></small>
+        </span>
+        <span class="inquiry-preview">
+          <span th:text="${item.projectName ?: item.memo ?: '상담 메모 없음'}"></span>
+          <small th:text="|${item.received} · ${item.source ?: '유입 경로 미입력'}|"></small>
+        </span>
+        <span th:text="|영업 담당 ${item.manager ?: '미지정'}|"></span>
+        <span class="badge" th:classappend="${item.projectId == null ? 'inquiry-open' : ''}"
+              th:text="${item.projectId == null ? '전환 전' : '전환 완료'}"></span>
+      </a>
+    </section>
+  </main>
+</div>
+</body>
+</html>

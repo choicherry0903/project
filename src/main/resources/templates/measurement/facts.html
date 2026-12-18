@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="facts(entry)" class="measure-facts">
+  <p class="help" th:text="|${entry.whenLabel()} · ${entry.surveyor()}|"></p>
+  <div class="measure-area">
+    <span th:text="|벽면 ${entry.wallArea()} ㎡|"></span>
+    <span th:text="${entry.includeCeiling() ? '천장 ' + entry.ceilingArea() + ' ㎡' : '천장 제외'}"></span>
+    <strong th:text="|합계 ${entry.totalArea()} ㎡|"></strong>
+  </div>
+  <dl>
+    <div th:if="${entry.rectangular()}"><dt>가로 × 세로</dt><dd th:text="|${entry.widthM()} × ${entry.depthM()} m|"></dd></div>
+    <div><dt th:text="${entry.rectangular() ? '둘레' : '둘레 (직접)'}"></dt><dd th:text="|${entry.perimeter()} m|"></dd></div>
+    <div><dt>높이</dt><dd th:text="|${entry.height()} m|"></dd></div>
+    <div><dt>개구부</dt><dd th:text="|${entry.openingArea()} ㎡|"></dd></div>
+    <div th:unless="${entry.includeCeiling()}"><dt>천장 실측</dt><dd th:text="|${entry.ceilingArea()} ㎡|"></dd></div>
+  </dl>
+  <p class="measure-note" th:if="${entry.surfaceCondition() != null}" th:text="${entry.surfaceCondition()}"></p>
+</div>
+</body>
+</html>

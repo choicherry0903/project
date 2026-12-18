@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('현장 사진 상세')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main id="main" class="main-content photo-page">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow"><a th:href="@{/customers(projectId=${project.id})}" th:text="${project.projectName}"></a></p>
+        <h1 th:text="|${photo.roomName} · ${photo.phaseLabel()}|">현장 사진</h1>
+      </div>
+      <a class="button" th:href="@{/customers/{id}/photos(id=${project.id})}">사진 목록</a>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'photos')}"></nav>
+    <div th:if="${photoMessage}" class="notice" role="status" th:text="${photoMessage}"></div>
+    <div class="photo-detail" th:with="imageUrl=@{/customers/{project}/photos/{id}/image(project=${project.id},id=${photo.id})}">
+      <figure class="panel">
+        <a class="photo-full" th:href="${imageUrl}" target="_blank" rel="noopener">
+          <img th:src="${imageUrl}" th:alt="|${photo.roomName} ${photo.phaseLabel()} 사진|">
+        </a>
+        <figcaption>
+          <span th:text="|${photo.created} · ${photo.uploader} 등록|"></span>
+          <a class="text-link" th:href="${imageUrl}" target="_blank" rel="noopener"
+             th:text="|크게 보기 (${photo.width} × ${photo.height})|">크게 보기</a>
+        </figcaption>
+      </figure>
+      <section class="panel" aria-labelledby="photo-info">
+        <div class="panel-heading"><h2 id="photo-info">사진 정보</h2></div>
+        <form method="post" th:action="@{/customers/{project}/photos/{id}/edit(project=${project.id},id=${photo.id})}"
+              th:object="${form}" class="panel-body">
+          <input type="hidden" th:field="*{version}">
+          <div th:if="${#fields.hasAnyErrors()}" class="notice error-alert" role="alert">
+            <div>
+              <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+              <a class="text-link" th:href="@{/customers/{project}/photos/{id}(project=${project.id},id=${photo.id})}">최신 내용 다시 보기</a>
+            </div>
+          </div>
+          <div th:replace="~{photo/fields :: metadata}"></div>
+          <div class="form-actions"><button type="submit" class="button primary">사진 정보 수정</button></div>
+        </form>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,6 +1,10 @@
 package com.roofandwall.interior;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.transaction.TransactionalTestExecutionListener;
+import org.springframework.transaction.annotation.Transactional;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -21,17 +25,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @org.springframework.test.context.ActiveProfiles("test")
 @AutoConfigureMockMvc
-@TestExecutionListeners(listeners = DependencyInjectionTestExecutionListener.class, inheritListeners = false)
+@Transactional
+@TestExecutionListeners(listeners = {DependencyInjectionTestExecutionListener.class,
+        TransactionalTestExecutionListener.class}, inheritListeners = false)
 class ScreenScaffoldIntegrationTest {
+    @Autowired JdbcTemplate jdbc;
+
+    @BeforeEach
+    void staff() { TestStaff.insertActive(jdbc); }
 
     @Autowired
     private MockMvc mvc;
 
     @Test
-    void homeOpensAiConsultation() throws Exception {
+    void rootOpensWorkDashboard() throws Exception {
         mvc.perform(get("/").with(TestStaff.signedIn()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/aicounsult"));
+                .andExpect(redirectedUrl("/home"));
     }
 
     @ParameterizedTest
@@ -51,7 +61,9 @@ class ScreenScaffoldIntegrationTest {
 
         String navigation = html.substring(html.indexOf("<nav"), html.indexOf("</nav>"));
         assertThat(navigation).containsSubsequence("href=\"/aicounsult\"", "href=\"/customers\"", "href=\"/customers/detail\"");
-        assertThat(navigation.split("<a ", -1)).hasSize(4);
+        assertThat(navigation).contains("href=\"/home\"", "href=\"/inquiries\"", "href=\"/alerts\"");
+        assertThat(navigation).containsSubsequence("href=\"/alerts\"", "href=\"/schedule\"", "href=\"/workers\"");
+        assertThat(navigation.split("<a ", -1)).hasSize(9);
         assertThat(navigation.split("aria-current=\"page\"", -1)).hasSize(2);
         assertThat(html).doesNotContain("th:replace", "<script");
     }

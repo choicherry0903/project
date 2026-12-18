@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"><body>
+<th:block th:fragment="line(cost,attach)">
+  <div><a class="text-link" th:href="|${site}/costs#cost-${cost.id}|" th:text="|${cost.date} · ${cost.title} · ${cost.payee}|"></a>
+    <strong th:text="|${#numbers.formatInteger(cost.amount,1,'COMMA')}원|"></strong></div>
+  <form method="post" th:action="|${base}/costs|">
+    <input type="hidden" name="version" th:value="${r.version}">
+    <input type="hidden" name="costId" th:value="${cost.id}">
+    <input type="hidden" name="costVersion" th:value="${cost.version}">
+    <input type="hidden" name="attach" th:value="${attach}">
+    <button class="button compact" type="submit" th:text="${attach?'이 비용 연결':'연결 해제'}"></button>
+  </form>
+</th:block>
+</body></html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('현장 일정')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main id="main" class="main-content sched" th:with="base=@{/customers/{p}/schedules(p=${project.id})}">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="|${project.customerName} › ${project.projectName}|"></p><h1>현장 일정</h1></div>
+      <div class="form-actions">
+        <a class="button" th:href="@{/schedule(projectId=${project.id},date=${start})}">캘린더</a>
+        <a class="button primary" th:href="|${base}/new|">＋ 일정 등록</a>
+      </div>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'schedules')}"></nav>
+    <p class="notice" role="status" th:if="${message}" th:text="${message}"></p>
+    <p class="notice error" role="alert" th:if="${error}" th:text="${error}"></p>
+    <section class="panel panel-body sched-summary">
+      <div><small>착공 ~ 준공 예정 · 등록 일정 기준</small><strong th:text="${start == null ? '일정 미정' : start.toString() + ' ~ ' + finish.toString()}"></strong></div>
+      <div th:if="${contract != null}"><small>최초 계약 기간</small><strong th:text="${contract}"></strong></div>
+      <a class="text-link" th:href="@{/customers/{p}/logs(p=${project.id})}">작업일지 보기 →</a>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><h2>공정별 일정</h2><span class="badge" th:text="|취소 포함 ${entries.size()}건|"></span></div>
+      <div class="empty-state" th:if="${entries.isEmpty()}"><h3>첫 일정을 등록해 주세요.</h3><p>날짜와 공정을 정하고 현장 인력을 배정합니다.</p></div>
+      <article class="panel-body sched-item" th:each="e : ${entries}" th:id="|schedule-${e.id()}|">
+        <div>
+          <h3><span class="badge" th:classappend="${e.status()}" th:text="${e.state()}"></span> <span th:text="${e.type()}"></span></h3>
+          <strong th:text="${e.period()}"></strong>
+          <p class="help" th:text="${e.crew()}"></p>
+          <p class="sched-note" th:if="${e.delayReason()}" th:text="|지연 사유 · ${e.delayReason()}|"></p>
+          <p class="sched-note" th:if="${e.notes()}" th:text="${e.notes()}"></p>
+        </div>
+        <div class="form-actions" th:unless="${e.cancelled()}">
+          <a class="button compact" th:unless="${e.startsAt().toLocalDate().isAfter(today)}" th:href="@{/customers/{p}/logs/new(p=${project.id},scheduleId=${e.id()})}">일지 작성</a>
+          <a class="button compact" th:if="${financeReady and !e.startsAt().toLocalDate().isAfter(today)}" th:href="@{/customers/{p}/costs/new(p=${project.id},kind='LABOR',scheduleId=${e.id()})}">인건비</a>
+          <small class="help" th:if="${e.startsAt().toLocalDate().isAfter(today)}">시작일부터 일지 작성 가능</small>
+          <a class="button compact" th:href="|${base}/${e.id()}/edit|">수정</a>
+        </div>
+      </article>
+    </section>
+  </main>
+</div>
+</body></html>

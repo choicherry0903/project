@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/base :: head('자재 등록')}"></head>
+<body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<div class="app-shell">
+  <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
+  <main class="main-content order-view" id="main" th:with="root=@{/customers/{p}/orders(p=${project.id})}">
+    <header class="page-header">
+      <div><p class="eyebrow" th:text="|${project.customerName} / ${project.projectName}|"></p>
+        <h1>자재 등록</h1></div>
+
+      <a class="button" th:href="${root}">자재·발주 목록</a>
+    </header>
+    <nav th:replace="~{site/nav :: tabs(${project},'orders')}"></nav>
+
+    <form th:object="${material}" method="post" th:action="|${root}/materials/new|">
+      <input type="hidden" th:field="*{requestKey}">
+      <div class="notice error-alert" role="alert" th:if="${#fields.hasAnyErrors()}">
+        <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+        <a class="text-link" th:href="${root}" target="_blank" rel="noopener">저장된 내역 확인 ↗</a>
+      </div>
+
+      <section class="panel">
+        <div class="panel-heading"><h2>업체 공용 자재 정보</h2></div>
+        <div class="panel-body form-grid">
+          <p class="help full-row">같은 업체의 모든 현장에서 사용할 수 있습니다. 실제 구매 단가는 발주 시 따로 입력하세요.</p>
+
+          <div class="field"><label for="category">분류</label>
+            <input th:field="*{category}" maxlength="50" required placeholder="예) 도배"></div>
+          <div class="field"><label for="name">자재명</label>
+            <input th:field="*{name}" maxlength="200" required placeholder="예) 실크벽지"></div>
+          <div class="field"><label for="unit">단위</label>
+            <input th:field="*{unit}" maxlength="20" required placeholder="예) 롤"></div>
+          <div class="field"><label for="brand">브랜드 (선택)</label>
+            <input th:field="*{brand}" maxlength="100"></div>
+          <div class="field"><label for="productCode">제품 코드 (선택)</label>
+            <input th:field="*{productCode}" maxlength="100"></div>
+          <div class="field"><label for="color">색상 (선택)</label>
+            <input th:field="*{color}" maxlength="100"></div>
+          <div class="field"><label for="materialSize">규격 (선택)</label>
+            <input th:field="*{materialSize}" maxlength="100"></div>
+          <div class="field"><label for="sellingPrice">판매 단가 (원)</label>
+            <input th:field="*{sellingPrice}" maxlength="25" required inputmode="numeric"></div>
+        </div>
+      </section>
+      <div class="form-actions"><a class="button" th:href="${root}">취소</a><button class="button primary" type="submit">자재 등록</button></div>
+    </form>
+  </main>
+</div>
+</body></html>
