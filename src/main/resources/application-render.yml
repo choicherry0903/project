@@ -1,0 +1,16 @@
+server:
+  address: 0.0.0.0
+  port: ${PORT:10000}
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        secure: true
+  tomcat:
+    threads:
+      max: 16
+      min-spare: 2
+
+ai:
+  service:
+    base-url: http://127.0.0.1:8000

@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: roofandwall-interior-cms
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: commit
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /login
+    buildFilter:
+      paths:
+        - src/main/**
+        - pom.xml
+        - ai-service/main.py
+        - ai-service/requirements.txt
+        - scripts/start-render.sh
+        - Dockerfile
+        - .dockerignore
+        - render.yaml
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false

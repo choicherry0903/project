@@ -89,6 +89,22 @@ PDF에는 서명란이 있으며 자동으로 서명하거나 고객에게 발�
 기본값은 dev 프로필이며 서버는 `127.0.0.1:8080`에 열립니다.
 JDK 25가 필요합니다. IntelliJ는 Maven 재로드 후 **Interior CMS Local**을 실행합니다.
 
+## Render 배포
+
+[render.yaml](render.yaml)은 `main` 브랜치에서 [Dockerfile](Dockerfile)을 빌드해 싱가포르 리전의 무료 웹 서비스 한 개를 구성합니다. Render 대시보드에서 **New → Blueprint**로 해당 저장소와 `main`을 연결하고 리소스 목록에서 기존 서비스 변경 없이 새 Free 웹 서비스만 생성되는지 확인하세요. 연결을 마치면 배포 대상 파일이 `main`에서 변경될 때 자동으로 재배포됩니다.
+
+| Render 환경 변수 | 값 |
+| --- | --- |
+| `DB_URL` | 운영 대상으로 선택한 Supabase의 JDBC URL. SSL과 `currentSchema=interior_cms` 설정 포함 |
+| `DB_USERNAME`, `DB_PASSWORD` | 해당 데이터베이스용 서버 계정과 비밀번호 |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | AI 서비스 전용 키와 모델명. API 사용료는 Render 요금과 별개입니다. |
+
+비밀값은 Render 환경 설정에서만 입력합니다. 로컬 `.env` 파일이나 서비스 키를 Git에 올리지 마세요. 이 구성은 DB와 테이블을 자동 생성하지 않습니다. 배포 전에 대상 DB에 필요한 단계별 스키마가 적용돼 있어야 합니다.
+
+Spring Boot는 Render에서 지정한 `PORT`를 사용하고 AI 서버는 컨테이너 내부의 `127.0.0.1:8000`에서만 동작합니다. [시작 스크립트](scripts/start-render.sh)가 각 서버에 필요한 자격 증명만 전달합니다. 상태 확인 경로는 `/login`입니다. 배포 후 HTTPS에서 로그인 화면이 표시되는지 확인하고, 직원 계정으로 로그인해 데이터베이스 연결을 별도 확인하세요.
+
+같은 워크스페이스의 무료 웹 서비스는 월별 무료 가동 시간을 공유합니다. [Render 무료 인스턴스 제한](https://render.com/docs/free)과 대시보드의 Billing 사용량을 확인하세요.
+
 ## Supabase 연결
 
 프로젝트 루트의 기존 `.env`에서 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`를 읽습니다.
