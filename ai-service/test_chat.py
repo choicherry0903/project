@@ -36,6 +36,20 @@ class ChatContextTest(unittest.TestCase):
         self.assertIn("확인에 필요한 자료를 요청", arguments["instructions"])
         self.assertFalse(arguments["store"])
 
+    def test_plain_text_keeps_masked_values_and_line_breaks(self):
+        self.create_response.return_value.output_text = "**벽면 상태:** 확인\n**습기** 점검, 010-**12-34**, ****, 2 ** 3, **보류"
+        result = main.chat(main.ChatRequest(message="벽지 시공 전 확인할 사항은?"))
+        self.assertEqual(result["answer"], "벽면 상태: 확인\n습기 점검, 010-**12-34**, ****, 2 ** 3, **보류")
+
+    def test_receivable_preserves_the_standalone_payment_marker(self):
+        source = "안녕하세요.\n[[수금내역]]\n입금일을 알려 주세요."
+        self.create_response.return_value.output_text = source
+        result = main.draft(main.DraftRequest(kind="RECEIVABLE", source=source))
+        args = self.create_response.call_args.kwargs
+        self.assertEqual(json.loads(args["input"]), {"source": source})
+        self.assertIn("[[수금내역]]", args["instructions"])
+        self.assertEqual(result["answer"], source)
+
     def test_selected_project_is_forwarded_with_customer_consultation_scope(self):
         project = {
             "id": 7,

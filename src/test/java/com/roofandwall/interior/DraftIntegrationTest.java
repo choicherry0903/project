@@ -241,6 +241,24 @@ class DraftIntegrationTest {
         assertThat(page("CONTRACT").get("source")).isEqualTo("");
         assertThat(page("RECEIVABLE").get("source").toString()).contains("총 100,000원","예정일이 지난 잔액은 20,000원","잔금")
                 .doesNotContain("비공개 전화","비공개 수단");
+        var receivable=page("RECEIVABLE");
+        var source=receivable.get("source").toString();
+        var basis=receivable.get("basis").toString();
+        var preview=mvc.perform(post("/drafts/preview").with(TestStaff.signedIn()).with(csrf())
+                        .param("projectId","101").param("kind","RECEIVABLE").param("source",source).param("basis",basis))
+                .andExpect(status().isOk()).andExpect(model().attribute("protectedMarker","[[수금내역]]")).andReturn();
+        String masked=preview.getModelAndView().getModel().get("preview").toString();
+        assertThat(masked).contains("\n[[수금내역]]\n").doesNotContain("계약금","잔금","20,000","100,000");
+        String review=preview.getModelAndView().getModel().get("review").toString();
+        server.expect(requestTo(API)).andExpect(MockRestRequestMatchers.content().json(
+                "{\"kind\":\"RECEIVABLE\",\"source\":\""+masked.replace("\n","\\n")+"\"}",JsonCompareMode.STRICT))
+                .andRespond(withSuccess("{\"answer\":\"안녕하세요.\\n[[수금내역]]\\n입금일을 알려 주세요.\"}",MediaType.APPLICATION_JSON));
+        var result=mvc.perform(post("/drafts/refine").with(TestStaff.signedIn()).with(csrf())
+                        .param("projectId","101").param("kind","RECEIVABLE").param("source",source)
+                        .param("basis",basis).param("reviewed",review))
+                .andExpect(status().isOk()).andExpect(model().attribute("source",source)).andReturn();
+        assertThat(result.getModelAndView().getModel().get("suggestion").toString())
+                .contains(source.substring(source.indexOf('\n')+1,source.lastIndexOf("\n\n"))).doesNotContain("[[");
         db.update("UPDATE interior_cms.estimates SET status='DECLINED' WHERE id=301");
         assertThat(page("ESTIMATE").get("source")).isEqualTo("");
     }

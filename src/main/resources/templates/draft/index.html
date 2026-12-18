@@ -101,6 +101,7 @@
               <div th:if="${preview!=null}" id="preview-area">
                 <h3>전송할 문안</h3>
                 <p class="draft-preview" th:text="${preview}"></p>
+                <p class="help" th:if="${protectedMarker!=null}"><strong th:text="${protectedMarker}"></strong> 부분은 AI에 보내지 않고 원문 그대로 복원합니다.</p>
                 <p class="help">아래 버튼을 누르면 문서 종류와 위 문안만 OpenAI에 전송됩니다. 가린 내용은 응답을 받은 뒤 이 화면에서 복원합니다.</p>
                 <button class="button" id="send-button" type="submit" name="reviewed" th:value="${review}"
                         th:formaction="@{/drafts/refine} + '#ai-section'">확인하고 AI 다듬기</button>

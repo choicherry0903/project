@@ -85,11 +85,12 @@ public class DraftController {
         if (original.isBlank() || original.length()>4000)
             return warn(model,"편집 문안을 1~4,000자로 입력해 주세요.");
         if (original.contains("[[")) return warn(model,"가림 기호와 구분되도록 연속된 여는 대괄호를 지워 주세요.");
-        var mask=DraftMask.prepare(original.strip(),page.project);
+        var mask=DraftMask.prepare(original.strip(),page.project,page.kind);
         if (mask.preview().length()>4000) return warn(model,"가림 처리 후 4,000자를 넘었습니다. 문안을 줄여 주세요.");
         // 현장 자료, 편집 원문, 실제 전송 예정 문안이 모두 같을 때만 확인한 미리보기를 사용한다.
         String review=digest(staff.getAccountId()+"|"+basis+"|"+original+"\u0000"+mask.preview());
         model.addAttribute("preview",mask.preview());
+        if (mask.block()!=null) model.addAttribute("protectedMarker",mask.block().marker());
         model.addAttribute("review",review);
         if ("preview".equals(action)) return VIEW;
         if (!review.equals(reviewed)) return warn(model,"전송할 문안을 다시 확인한 뒤 AI 다듬기를 눌러 주세요.");

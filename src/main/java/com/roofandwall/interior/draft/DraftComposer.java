@@ -19,6 +19,7 @@ import java.util.*;
 @Service
 @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
 public class DraftComposer {
+    static final String PAYMENT_HEADING = "회차별 예정일과 잔액";
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm").withZone(SEOUL);
     private static final String GREETING = "안녕하세요. 지붕과벽입니다.\n";
@@ -144,7 +145,7 @@ public class DraftComposer {
         lines.add(GREETING+today+" 기준 공사대금 잔액을 안내드립니다.");
         lines.add("남은 금액은 총 "+BillingLedger.money(account.remaining())+"원입니다.");
         if (late>0) lines.add("이 중 예정일이 지난 잔액은 "+BillingLedger.money(late)+"원입니다.");
-        lines.add("\n회차별 예정일과 잔액");
+        lines.add("\n"+PAYMENT_HEADING);
         for (var p : open.stream().limit(6).toList()) {
             lines.add("• "+clean(p.name(),80)+" · "+p.dueDate()+" · "+BillingLedger.money(p.remaining())+"원");
         }
