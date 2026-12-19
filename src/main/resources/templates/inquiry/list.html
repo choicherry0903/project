@@ -10,22 +10,22 @@
       <div><h1>빠른 상담</h1><p class="description">현장명과 주소가 확인되면 접수한 상담을 현장으로 전환하세요.</p></div>
       <a class="button primary" th:href="@{/inquiries/new}">빠른 상담 접수</a>
     </header>
-    <form role="search" class="customer-search" th:action="@{/inquiries}" method="get">
+    <form role="search" class="customer-search" th:action="@{/inquiries}" method="get" data-async>
       <div class="field search-field">
         <label for="q">상담 검색</label>
-        <input type="search" name="q" id="q" th:value="${q}" placeholder="고객명, 연락처, 상담 메모">
+        <input data-auto-submit type="search" name="q" id="q" th:value="${q}" placeholder="고객명, 연락처, 상담 메모">
       </div>
       <div class="field"><label for="state">현장 전환</label>
-        <select name="state" id="state"><option value="">전체</option>
+        <select data-auto-submit name="state" id="state"><option value="">전체</option>
           <option value="open" th:selected="${state == 'open'}">전환 전</option>
           <option value="converted" th:selected="${state == 'converted'}">전환 완료</option>
         </select>
       </div>
       <button class="button primary" type="submit">검색</button>
-      <a class="button" th:href="@{/inquiries}">초기화</a>
+      <a class="button" data-async data-focus="q" th:href="@{/inquiries}">초기화</a>
     </form>
-    <section class="panel" aria-labelledby="inquiry-list">
-      <div class="panel-heading"><h2 id="inquiry-list">상담 목록</h2><span class="badge" th:text="|${entries.size()}건|">0건</span></div>
+    <section class="panel" id="inquiry-results" aria-labelledby="inquiry-list">
+      <div class="panel-heading"><h2 id="inquiry-list">상담 목록</h2><span class="badge" th:text="|${total}건|">0건</span></div>
       <div class="empty-state" th:if="${entries.isEmpty()}">
         <h3 th:text="${q.isEmpty() and state.isEmpty() ? '아직 접수된 상담이 없습니다.' : '검색 조건에 맞는 상담이 없습니다.'}"></h3>
         <a class="text-link" th:href="@{/inquiries/new}">빠른 상담 접수</a>
@@ -43,6 +43,13 @@
         <span class="badge" th:classappend="${item.projectId == null ? 'inquiry-open' : ''}"
               th:text="${item.projectId == null ? '전환 전' : '전환 완료'}"></span>
       </a>
+      <div class="cms-pager" th:if="${pages>1}">
+        <a class="button compact" th:if="${page>1}" data-async data-scroll="inquiry-results"
+           th:href="@{/inquiries(q=${q},state=${state},page=${page - 1})}">이전</a>
+        <span th:text="|${page} / ${pages} 페이지|"></span>
+        <a class="button compact" th:if="${page<pages}" data-async data-scroll="inquiry-results"
+           th:href="@{/inquiries(q=${q},state=${state},page=${page + 1})}">다음</a>
+      </div>
     </section>
   </main>
 </div>

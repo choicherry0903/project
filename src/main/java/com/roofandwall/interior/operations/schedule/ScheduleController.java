@@ -1,7 +1,6 @@
 package com.roofandwall.interior.operations.schedule;
 
 import com.roofandwall.interior.auth.service.StaffPrincipal;
-import com.roofandwall.interior.customer.service.CustomerQueryService;
 import com.roofandwall.interior.customer.service.CustomerRegistrationValidator;
 import com.roofandwall.interior.operations.OperationsSite;
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
@@ -21,6 +20,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -31,12 +31,11 @@ public class ScheduleController {
     private static final String EDIT = BASE + "/{id}/edit";
     private final ScheduleService schedules;
     private final OperationsSite sites;
-    private final CustomerQueryService customers;
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy년 M월");
 
-    public ScheduleController(ScheduleService schedules, OperationsSite sites, CustomerQueryService customers) {
+    public ScheduleController(ScheduleService schedules, OperationsSite sites) {
         this.schedules = schedules;
         this.sites = sites;
-        this.customers = customers;
     }
 
     @InitBinder("draft")
@@ -49,41 +48,51 @@ public class ScheduleController {
         public String label() { return date.getMonthValue() + "/" + date.getDayOfMonth() + " " + "월화수목금토일".charAt(date.getDayOfWeek().getValue()-1); }
     }
 
+    // 일정이 걸쳐 있는 날짜에만 배치한다. 정확히 자정에 종료하면 다음 날에는 표시하지 않는다.
+    private static List<Day> calendarDays(LocalDate from, LocalDate until, List<Schedule> entries) {
+        var days = from.datesUntil(until).map(date -> new Day(date, new ArrayList<>())).toList();
+        for (var entry : entries) {
+            var start = entry.startsAt().toLocalDate();
+            var end = entry.endsAt().minusNanos(1).toLocalDate();
+            int first = (int) (start.isBefore(from) ? 0 : start.toEpochDay() - from.toEpochDay());
+            int last = (int) (end.isBefore(until) ? end.toEpochDay() - from.toEpochDay() : days.size() - 1);
+            for (int index = first; index <= last; index++) days.get(index).entries().add(entry);
+        }
+        return days;
+    }
+
     @GetMapping("/schedule")
     public String calendar(@AuthenticationPrincipal StaffPrincipal staff, @RequestParam(required=false) LocalDate date,
                            @RequestParam(defaultValue="month") String view, @RequestParam(required=false) Long projectId,
-                           @RequestParam(defaultValue="") String worker, Model model) {
+                           @RequestParam(defaultValue="") String worker,
+                           @RequestHeader(value="X-Cms-Fragment",defaultValue="") String fragment, Model model) {
         long company = staff.getCompanyId();
         var today = LocalDate.now(Schedule.SEOUL);
         var focus = date == null ? today : date;
         if (!Set.of("month","week","day").contains(view) || focus.getYear() < 1 || focus.getYear() > 9999)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        if (projectId != null) sites.require(company,projectId);
-        var people = schedules.directory(company);
-        if (!worker.isEmpty() && people.stream().noneMatch(w -> w.code().equals(worker)))
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        boolean gridOnly = fragment.equals("schedule-grid");
+        var filters = schedules.calendarFilters(company, projectId, worker, gridOnly);
         boolean month = view.equals("month"), week = view.equals("week");
         var from = month ? focus.withDayOfMonth(1) : week ? focus.with(DayOfWeek.MONDAY) : focus;
         var until = month ? from.plusMonths(1) : week ? from.plusWeeks(1) : from.plusDays(1);
         var list = schedules.period(company,projectId,from,until,worker);
-        var days = from.datesUntil(until).map(day -> new Day(day, list.stream()
-                .filter(e -> e.endsAt().isAfter(day.atStartOfDay()) && e.startsAt().isBefore(day.plusDays(1).atStartOfDay()))
-                .toList())).toList();
-        model.addAttribute("days",days);
+        model.addAttribute("days",calendarDays(from,until,list));
         model.addAttribute("count",list.size());
         model.addAttribute("today",today);
         model.addAttribute("date",focus);
         model.addAttribute("view",view);
         model.addAttribute("firstColumn",from.getDayOfWeek().getValue());
-        model.addAttribute("heading",month ? from.format(DateTimeFormatter.ofPattern("yyyy년 M월")) :
+        model.addAttribute("heading",month ? from.format(MONTH) :
                 week ? from + " ~ " + until.minusDays(1) : focus.toString());
         model.addAttribute("prev",month ? focus.minusMonths(1) : week ? focus.minusWeeks(1) : focus.minusDays(1));
         model.addAttribute("next",month ? focus.plusMonths(1) : week ? focus.plusWeeks(1) : focus.plusDays(1));
         model.addAttribute("projectId",projectId);
-        model.addAttribute("projects",customers.findAll(company));
-        model.addAttribute("people",people);
+        model.addAttribute("projects",filters.projects());
+        model.addAttribute("people",filters.people());
         model.addAttribute("worker",worker);
-        return "schedule/calendar";
+        if (gridOnly) return "schedule/calendar :: grid";
+        return fragment.equals("main") ? "schedule/calendar :: main" : "schedule/calendar";
     }
 
     @GetMapping(BASE)

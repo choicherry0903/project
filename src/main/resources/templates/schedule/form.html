@@ -43,7 +43,8 @@
           <div class="panel-heading"><h2>인력 배정</h2><a class="text-link" target="_blank" rel="noopener" th:href="@{/workers}">인력 관리 ↗</a></div>
           <div class="panel-body sched-fields">
             <p class="help">다른 현장과 시간이 겹치는 인력은 저장할 수 없습니다. 인력이 미정이면 일정만 먼저 등록하세요.</p>
-            <label class="field">인력 검색<input type="search" id="find-crew" placeholder="이름 또는 업체명"></label>
+            <label class="field">인력 검색<input type="search" id="find-crew" placeholder="이름 또는 업체명" autocomplete="off"></label>
+            <p class="help" role="status" id="crew-count"></p>
             <div class="sched-crew">
               <label th:each="w : ${people}" th:if="${w.active() or assigned.contains(w.code())}">
                 <input type="checkbox" th:field="*{workers}" th:value="${w.code()}">
@@ -77,17 +78,30 @@
 </div>
 <script>
 (() => {
-  const crew = [...document.querySelectorAll('.sched-crew input')];
+  const crew = [...document.querySelectorAll('.sched-crew input[type=checkbox]')];
+  const find = document.getElementById('find-crew');
+  const count = document.getElementById('crew-count');
   const leader = document.getElementById('leader');
   function update() {
-    const checked = crew.filter(input => input.checked).map(input => input.value);
-    for (const option of leader.options) option.hidden = !!option.value && !checked.includes(option.value);
-    if (!checked.includes(leader.value)) leader.value = '';
+    const query = find.value.trim().toLowerCase();
+    const checked = new Set();
+    let matches = 0;
+    for (const input of crew) {
+      if (input.checked) checked.add(input.value);
+      const row = input.closest('label');
+      const match = row.textContent.toLowerCase().includes(query);
+      if (match) matches++;
+      row.hidden = !match && !input.checked;
+    }
+    const result = query ? (matches ? '검색 결과 ' + matches + '명' : '검색 결과 없음') : '전체 ' + crew.length + '명';
+    count.textContent = result + ' · 선택 ' + checked.size + '명';
+    for (const option of leader.options) option.hidden = !!option.value && !checked.has(option.value);
+    if (!checked.has(leader.value)) leader.value = '';
   }
   crew.forEach(input => input.addEventListener('change', update));
-  document.getElementById('find-crew').addEventListener('input', event => {
-    const query = event.target.value.trim().toLowerCase();
-    for (const input of crew) input.parentElement.hidden = !input.checked && !input.parentElement.textContent.toLowerCase().includes(query);
+  find.addEventListener('input', update);
+  find.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
   });
   const status = document.getElementById('status');
   const reason = document.getElementById('delayReason');

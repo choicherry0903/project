@@ -5,7 +5,7 @@
 <a class="skip-link" href="#main">본문으로 이동</a>
 <div class="app-shell">
   <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
-  <main id="main" class="main-content photo-page">
+  <main id="main" class="main-content photo-page" data-history-target="photo-results">
     <header class="page-header">
       <div>
         <p class="eyebrow"><a th:href="@{/customers(projectId=${project.id})}" th:text="${project.projectName}">현장명</a></p>
@@ -46,26 +46,26 @@
         </div>
       </form>
     </details>
-    <section aria-labelledby="gallery-title">
+    <section id="photo-results" aria-labelledby="gallery-title">
       <div class="photo-toolbar">
         <h2 id="gallery-title">사진 모아보기 <span class="badge" th:text="|${total}장|">0장</span></h2>
-        <form th:unless="${rooms.isEmpty()}" th:action="@{/customers/{id}/photos(id=${project.id})}" method="get" class="photo-filters">
-          <select name="roomName" aria-label="공간별 보기">
+        <form th:unless="${rooms.isEmpty()}" th:action="@{/customers/{id}/photos(id=${project.id})}" method="get" data-async="photo-results" class="photo-filters">
+          <select data-auto-submit name="roomName" aria-label="공간별 보기">
             <option value="">모든 공간</option>
             <option th:each="room : ${rooms}" th:value="${room}" th:selected="${room == roomFilter}" th:text="${room}"></option>
           </select>
-          <select name="phase" aria-label="시공 시점별 보기">
+          <select data-auto-submit name="phase" aria-label="시공 시점별 보기">
             <option value="">모든 시점</option>
             <option th:each="option : ${phases}" th:value="${option.key}" th:selected="${option.key == phaseFilter}" th:text="${option.value}"></option>
           </select>
           <button type="submit" class="button">조회</button>
-          <a class="text-link" th:href="@{/customers/{id}/photos(id=${project.id})}">초기화</a>
+          <a data-async="photo-results" class="text-link" th:href="@{/customers/{id}/photos(id=${project.id})}">초기화</a>
         </form>
       </div>
       <div class="panel empty-state" th:if="${photos.isEmpty()}">
         <h3 th:text="${rooms.isEmpty() ? '등록된 현장 사진이 없습니다.' : '선택한 조건의 사진이 없습니다.'}"></h3>
         <p th:if="${rooms.isEmpty()}">공간과 시점을 기록하면 시공 전후 모습을 모아 볼 수 있습니다.</p>
-        <a th:unless="${rooms.isEmpty()}" class="text-link" th:href="@{/customers/{id}/photos(id=${project.id})}">전체 사진 보기</a>
+        <a data-async="photo-results" th:unless="${rooms.isEmpty()}" class="text-link" th:href="@{/customers/{id}/photos(id=${project.id})}">전체 사진 보기</a>
       </div>
       <ul class="photo-grid" th:unless="${photos.isEmpty()}">
         <li th:each="photo : ${photos}">
@@ -83,9 +83,9 @@
         </li>
       </ul>
       <div class="photo-pages" th:if="${page > 1 or hasNext}">
-        <a class="button compact" th:if="${page > 1}" th:href="@{/customers/{id}/photos(id=${project.id},roomName=${roomFilter},phase=${phaseFilter},page=${page-1})}">이전</a>
+        <a data-async="photo-results" data-scroll="photo-results" class="button compact" th:if="${page > 1}" th:href="@{/customers/{id}/photos(id=${project.id},roomName=${roomFilter},phase=${phaseFilter},page=${page-1})}">이전</a>
         <span th:text="|${page}페이지|"></span>
-        <a class="button compact" th:if="${hasNext}" th:href="@{/customers/{id}/photos(id=${project.id},roomName=${roomFilter},phase=${phaseFilter},page=${page+1})}">다음</a>
+        <a data-async="photo-results" data-scroll="photo-results" class="button compact" th:if="${hasNext}" th:href="@{/customers/{id}/photos(id=${project.id},roomName=${roomFilter},phase=${phaseFilter},page=${page+1})}">다음</a>
       </div>
     </section>
   </main>

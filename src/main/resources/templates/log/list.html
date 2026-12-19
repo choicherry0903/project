@@ -20,14 +20,14 @@
     <p class="notice" role="status" th:if="${logMessage}" th:text="${logMessage}"></p>
     <p class="notice error-alert" role="alert" th:if="${logError}" th:text="${logError}"></p>
     <div class="log-filters">
-      <a th:href="|${site}/logs|" th:attr="aria-current=${!open?'page':null}" th:text="|전체 ${total}|"></a>
-      <a th:href="|${site}/logs?open=true|" th:attr="aria-current=${open?'page':null}" th:text="|미해결 문제 ${pending}|"></a>
+      <a data-async th:href="|${site}/logs|" th:attr="aria-current=${!open?'page':null}" th:text="|전체 ${total}|"></a>
+      <a data-async th:href="|${site}/logs?open=true|" th:attr="aria-current=${open?'page':null}" th:text="|미해결 문제 ${pending}|"></a>
       <span>최근 작업일순</span>
     </div>
     <section th:if="${entries.isEmpty()}" class="panel empty-state">
       <h2 th:text="${open ? '미해결 문제가 없습니다.' : '아직 작성한 작업일지가 없습니다.'}"></h2>
       <p th:unless="${open}">일정에서 공정을 선택하고 작업 내용과 현장 사진을 남겨 보세요.</p>
-      <a th:if="${open}" class="text-link" th:href="|${site}/logs|">모든 일지 보기</a>
+      <a data-async th:if="${open}" class="text-link" th:href="|${site}/logs|">모든 일지 보기</a>
       <a th:unless="${open}" class="button" th:href="|${site}/logs/new|">첫 일지 작성</a>
     </section>
     <article class="panel log-entry" th:each="item : ${entries}" th:id="|log-${item.id}|">

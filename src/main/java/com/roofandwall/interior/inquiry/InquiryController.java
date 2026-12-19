@@ -57,11 +57,20 @@ public class InquiryController {
 
     @GetMapping
     public String list(@AuthenticationPrincipal StaffPrincipal staff, Model model,
+                       @RequestParam(defaultValue = "1") int page,
                        @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "") String state) {
         if (!directory.ready()) return "inquiry/unavailable";
         model.addAttribute("q", q.strip());
         model.addAttribute("state", state);
-        model.addAttribute("entries", inquiries.list(staff.getCompanyId(), q.strip(), state));
+        var result = inquiries.page(staff.getCompanyId(), q.strip(), state, page);
+        if (page > 1 && result.entries().isEmpty()) {
+            page = 1;
+            result = inquiries.page(staff.getCompanyId(), q.strip(), state, page);
+        }
+        model.addAttribute("page", page);
+        model.addAttribute("pages", result.pages());
+        model.addAttribute("total", result.total());
+        model.addAttribute("entries", result.entries());
         return "inquiry/list";
     }
 

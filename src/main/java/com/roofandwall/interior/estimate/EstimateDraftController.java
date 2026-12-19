@@ -42,7 +42,7 @@ public class EstimateDraftController {
 
     @ModelAttribute(value = "project", binding = false)
     public CustomerItem project(@AuthenticationPrincipal StaffPrincipal staff, @PathVariable long projectId) {
-        return customers.requireDetail(staff.getCompanyId(), projectId);
+        return customers.requireProject(staff.getCompanyId(), projectId);
     }
 
     @InitBinder("estimateForm")

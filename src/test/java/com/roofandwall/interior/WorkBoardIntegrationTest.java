@@ -140,6 +140,12 @@ class WorkBoardIntegrationTest {
         var key = board.alerts().stream().filter(a -> a.label().equals("기한 초과")).findFirst().orElseThrow().key();
         mvc.perform(post("/alerts/read").param("key",key).with(TestStaff.signedIn())).andExpect(status().isForbidden());
         mvc.perform(post("/alerts/read").param("key","fake").with(csrf()).with(TestStaff.signedIn())).andExpect(status().isNotFound());
+        var fragment = mvc.perform(post("/alerts/read").with(csrf()).with(TestStaff.signedIn())
+                        .param("key", key).header("X-Cms-Fragment","alert-results"))
+                .andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(fragment).contains("id=\"alert-results\"", "확인함", "미확인 " + (board.unread()-1) + "건")
+                .doesNotContain("<html", "class=\"sidebar\"");
         for (int i=0;i<2;i++) mvc.perform(post("/alerts/read").with(TestStaff.signedIn()).with(csrf()).param("key",key))
                 .andExpect(redirectedUrl("/alerts"));
         assertThat(service.board(1,1,true,"open").unread()).isEqualTo(board.unread()-1);

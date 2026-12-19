@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
+<div th:fragment="pagination" class="customer-pages" role="navigation" aria-label="고객 검색 결과 페이지" th:if="${pages > 1}"
+     th:with="mode=${tableView ? 'table' : ''}">
+  <a th:if="${page > 1}" class="button compact" data-async data-scroll="customer-results" data-focus="customer-results"
+     th:href="@{/customers(q=${q},status=${status},view=${mode},page=${page - 1})}">← 이전</a>
+  <span th:text="|${page} / ${pages}|"></span>
+  <a th:if="${page < pages}" class="button compact" data-async data-scroll="customer-results" data-focus="customer-results"
+     th:href="@{/customers(q=${q},status=${status},view=${mode},page=${page + 1})}">다음 →</a>
+</div>
 <details class="panel common-records" th:fragment="records" th:open="${!historyReady}">
   <summary><strong>고객 공통</strong> <span th:text="|현장 미지정 상담 ${form.consultationItems.size()}건|"></span>
     <span th:if="${form.memo != null}" class="badge">메모 있음</span></summary>

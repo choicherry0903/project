@@ -60,7 +60,7 @@ public class PaymentController {
     }
 
     private Account prepare(long company, long project, Model model) {
-        model.addAttribute("project", customers.requireDetail(company, project));
+        model.addAttribute("project", customers.requireProject(company, project));
         var account = ledger.find(company, project).orElse(null);
         if (account == null) return null;
         boolean reliable = account.reliable();

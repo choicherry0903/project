@@ -46,7 +46,31 @@
 .contact-match-entry { display: grid; gap: 8px; padding-top: 12px; }
 .contact-match-entry .button { justify-self: start; }
 .contact-match label { display: flex; align-items: center; gap: 8px; }
-input[type="checkbox"] { width: 17px; height: 17px; flex-shrink: 0; accent-color: var(--accent); vertical-align: middle; }
+.customer-detail { min-width: 0; overflow-wrap: anywhere; }
+.customer-detail .description { color: #425e55; font-weight: 600; }
+.customer-detail .panel-heading { min-height: 56px; padding-block: 12px; flex-wrap: wrap; gap: 8px; }
+.customer-detail :is(input, textarea)[readonly] { background: #f8faf8; border-color: #e6ede8; color: var(--ink); }
+.customer-detail .hold-text { margin: 0; }
+.customer-jumps { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 18px; }
+.customer-jumps a, .record-filters button { font-size: 13px; padding: 8px 12px; border-radius: 7px; font-weight: 600; }
+.customer-jumps a { color: #274f42; background: #e7efe9; }
+.customer-jumps a:hover { background: #d9e9de; }
+.record-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 18px 0; }
+.record-filters button { background: white; border: 1px solid var(--line); color: #47675b; cursor: pointer; }
+.record-filters button:enabled:hover { border-color: var(--accent); }
+.record-filters button[aria-pressed=true] { background: var(--accent); color: white; border-color: var(--accent); }
+.record-filters button:disabled { cursor: default; }
+:is(.customer-workspace, .customer-detail) .task-list > li[hidden] { display: none; }
+.customer-pages { display: grid; grid-template-columns: 1fr auto 1fr; padding: 12px; gap: 8px; align-items: center; border-top: 1px solid var(--line); }
+.customer-pages span { grid-column: 2; grid-row: 1; font-size: 13px; font-variant-numeric: tabular-nums; }
+.customer-pages a { grid-row: 1; justify-self: start; }
+.customer-pages span + a { grid-column: 3; justify-self: end; }
+.customer-table .text-link { display: inline-block; padding-block: 6px; font-size: 14px; }
+.customer-detail [id], #project-selection, #customer-results { scroll-margin-top: 14px; }
+@media (min-width: 941px) {
+  .customer-workspace .project-directory { position: sticky; top: 14px; display: flex; flex-direction: column; max-height: max(360px, calc(100dvh - 28px)); }
+  .directory-items { overflow-y: auto; }
+}
 @media (max-width: 1050px) {
   .workspace-split { gap: 12px; grid-template-columns: minmax(210px, 31%) minmax(0, 1fr); }
   .customer-search { flex-wrap: wrap; }
@@ -77,4 +101,22 @@ input[type="checkbox"] { width: 17px; height: 17px; flex-shrink: 0; accent-color
   .mobile-selection .page-header { display: none; }
   .mobile-selection .directory-return { padding: 4px 0 15px; }
   .contact-match-entry .button { white-space: normal; }
+  .customer-detail { padding: 18px 14px; }
+  .customer-detail .page-header { flex-direction: row; align-items: start; gap: 10px; margin-bottom: 16px; }
+  .customer-detail .page-header .button, .customer-detail .form-actions .button { font-size: 13px; padding: 9px 10px; }
+  .customer-detail .form-actions { gap: 8px 12px; }
+  .customer-detail .detail-links { justify-content: start; margin-bottom: 14px; }
+  .customer-detail .detail-links .text-link { padding-block: 8px; }
+  .customer-detail .customer-jumps { gap: 6px; }
+  .record-filters { gap: 5px; padding-inline: 12px; }
+  .customer-jumps a, .record-filters button { padding: 10px 8px; font-size: 12px; }
+  .customer-table table { width: 100%; }
+  .customer-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .customer-table tbody, .customer-table tr, .customer-table td { display: block; }
+  .customer-table .project-row { padding: 12px 14px; }
+  .customer-table .project-row + .project-row { border-top: 1px solid var(--line); }
+  .customer-table .project-row td { padding: 2px 0; min-width: 0; max-width: none; border: 0; overflow-wrap: anywhere; }
+  .customer-table .project-row td:nth-child(2), .customer-table .project-row td:nth-child(3) { display: inline; margin-right: 8px; }
+  .customer-table .address-cell { font-size: 13px; color: #536c62; }
+  .customer-table .text-link { display: block; }
 }

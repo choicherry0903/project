@@ -5,30 +5,30 @@
 <a class="skip-link" href="#main">본문으로 이동</a>
 <div class="app-shell">
   <aside th:replace="~{layout/base :: sidebar('list')}"></aside>
-  <main id="main" class="main-content customer-workspace" th:classappend="${opened and !tableView and !result.isEmpty() ? 'mobile-selection' : ''}">
+  <main id="main" tabindex="-1" data-title="고객" class="main-content customer-workspace" th:classappend="${opened and !tableView and !result.isEmpty() ? 'mobile-selection' : ''}">
     <header class="page-header">
       <div><p class="eyebrow">고객과 현장을 한곳에서</p><h1>고객</h1></div>
       <div class="form-actions">
         <a th:if="${workReady}" class="button" th:href="@{/inquiries/new}">빠른 상담</a>
-        <a class="button" th:if="${tableView}" th:href="@{/customers(q=${q},status=${status})}">현장별 보기</a>
-        <a class="button" th:unless="${tableView}" th:href="@{/customers(q=${q},status=${status},view='table')}">표로 보기</a>
+        <a class="button" data-async th:if="${tableView}" th:href="@{/customers(q=${q},status=${status},page=${page})}">현장별 보기</a>
+        <a class="button" data-async th:unless="${tableView}" th:href="@{/customers(q=${q},status=${status},page=${page},view='table')}">표로 보기</a>
         <a class="button primary" th:href="@{/customers/regform}">＋ 고객 등록</a>
       </div>
     </header>
     <div class="notice" role="status" th:unless="${historyReady}">기존 고객 공통 상담을 사용 중입니다. 현장별 상담과 단계 변경은 이력 저장소 설정 후 사용할 수 있습니다.</div>
-    <form method="get" th:action="@{/customers}" class="customer-search" role="search">
+    <form data-async method="get" th:action="@{/customers}" class="customer-search" role="search">
       <input th:if="${tableView}" type="hidden" name="view" value="table">
       <div class="field search-field"><label for="customer-query">통합 검색</label>
-        <input id="customer-query" name="q" type="search" th:value="${q}" maxlength="200" placeholder="고객명, 연락처 뒤 4자리, 현장명, 주소">
+        <input id="customer-query" data-auto-submit name="q" type="search" th:value="${q}" maxlength="200" placeholder="고객명, 연락처 뒤 4자리, 현장명, 주소">
       </div>
       <div class="field"><label for="stage-filter">진행 상태</label>
-        <select id="stage-filter" name="status">
+        <select id="stage-filter" data-auto-submit name="status">
           <option value="">전체 단계</option>
           <option th:each="filter : ${filters}" th:value="${filter.key}" th:text="${filter.value}" th:selected="${status == filter.key}"></option>
         </select>
       </div>
       <button class="button primary" type="submit">검색</button>
-      <a class="button" th:href="${tableView} ? @{/customers(view='table')} : @{/customers}">초기화</a>
+      <a class="button" data-async data-focus="customer-query" th:href="${tableView} ? @{/customers(view='table')} : @{/customers}">초기화</a>
     </form>
     <section class="panel empty-state" th:if="${result.isEmpty()}">
       <th:block th:if="${q.isEmpty() and status.isEmpty()}">
@@ -36,33 +36,38 @@
       </th:block>
       <th:block th:unless="${q.isEmpty() and status.isEmpty()}">
         <h2>일치하는 현장이 없습니다</h2><p>검색어나 진행 상태를 변경해 주세요.</p>
-        <a class="text-link" th:href="@{/customers}">전체 현장 보기</a>
+        <a class="text-link" data-async th:href="${tableView} ? @{/customers(view='table')} : @{/customers}">전체 현장 보기</a>
       </th:block>
     </section>
     <div class="workspace-split" th:if="${!tableView and !result.isEmpty()}" th:classappend="${opened ? 'has-selection' : ''}">
-      <section class="panel project-directory" aria-labelledby="directory-title">
+      <section id="customer-results" class="panel project-directory" aria-labelledby="directory-title" tabindex="-1">
         <div class="panel-heading">
-          <h2 id="directory-title" th:text="|고객 ${groups.size()}명|"></h2>
-          <span class="badge" th:text="|현장 ${result.size()}건|"></span>
+          <h2 id="directory-title" th:text="|고객 ${customerCount}명|"></h2>
+          <span class="badge" th:text="|현장 ${projectCount}건|"></span>
         </div>
-        <div class="directory-group" th:each="sites : ${groups}">
-          <div class="directory-person"><strong th:text="${sites[0].customerName}"></strong><span th:text="${sites[0].customerPhone}"></span></div>
-          <a class="directory-link" th:each="site : ${sites}" th:attr="aria-current=${site.id == form.id ? 'true' : null}"
-              th:href="@{/customers(q=${q},status=${status},projectId=${site.id})}">
-            <span><strong th:text="${site.projectName}"></strong><small th:text="${site.siteAddress}"></small></span>
-            <span class="badge" th:text="${site.onHold ? '보류' : site.statusLabel()}"></span>
-          </a>
+        <div class="directory-items">
+          <div class="directory-group" th:each="sites : ${groups}">
+            <div class="directory-person"><strong th:text="${sites[0].customerName}"></strong><span th:text="${sites[0].customerPhone}"></span></div>
+            <a class="directory-link" data-async="project-selection" aria-controls="project-selection"
+                th:each="site : ${sites}" th:attr="aria-current=${site.id == form.id ? 'true' : null},data-project=${site.id}"
+                th:href="@{/customers(q=${q},status=${status},projectId=${site.id},page=${page})}">
+              <span><strong th:text="${site.projectName}"></strong><small th:text="${site.siteAddress}"></small></span>
+              <span class="badge" th:text="${site.onHold ? '보류' : site.statusLabel()}"></span>
+            </a>
+          </div>
         </div>
+        <div th:replace="~{customer/common :: pagination}"></div>
       </section>
-      <div class="workspace-selection">
-        <a th:href="@{/customers(q=${q},status=${status})}" class="text-link directory-return">← 검색 결과로</a>
+      <div class="workspace-selection" id="project-selection" tabindex="-1" th:attr="data-project=${form.id}" role="region" aria-labelledby="selected-project">
+        <a data-async data-scroll="customer-results" data-focus="customer-results"
+           th:href="@{/customers(q=${q},status=${status},page=${page})}" class="text-link directory-return">← 검색 결과로</a>
         <section class="panel project-overview">
           <div class="panel-heading">
             <div class="directory-person"><strong th:text="${form.customerName}"></strong><span th:text="${form.customerPhone}"></span></div>
             <a class="text-link" th:if="${historyReady}" th:href="@{/customers/{id}/projects/new(id=${form.id})}">＋ 현장 추가</a>
           </div>
           <div class="panel-body">
-            <div class="project-title"><h2 th:text="${form.projectName}"></h2><span class="badge" th:text="${form.statusLabel()}"></span></div>
+            <div class="project-title"><h2 id="selected-project" th:text="${form.projectName}"></h2><span class="badge" th:text="${form.statusLabel()}"></span></div>
             <p class="project-address" th:text="${form.siteAddress}"></p>
             <th:block th:if="${workReady}"><div th:replace="~{assignment/summary :: summary}"></div></th:block>
             <p th:if="${form.onHold}" class="hold-text" th:text="|보류 사유 · ${form.holdReason ?: '미입력'}|"></p>
@@ -71,7 +76,8 @@
                   th:attr="aria-current=${steps[i.index] == form.status ? 'step' : null}" th:text="${steps[i.index] == 'SURVEY_SCHEDULED' ? '실측 예정' : label}"></li>
             </ol>
             <div class="form-actions workspace-links">
-              <a class="text-link" th:href="@{/customers/detail(projectId=${form.id})}">고객 상세</a>
+              <a class="text-link" data-async data-scroll="main" data-focus="main"
+                 th:href="${q.isEmpty() and status.isEmpty() and page==1} ? @{/customers/detail(projectId=${form.id})} : @{/customers/detail(projectId=${form.id},q=${q},status=${status},page=${page})}">고객 상세</a>
               <a class="text-link" th:href="@{/customers/{id}/edit(id=${form.id})}">정보 수정</a>
               <a class="text-link" th:href="@{/aicounsult(projectId=${form.id})}">AI 상담 정리</a>
               <a class="button compact" th:if="${historyReady}" th:href="@{/customers/{id}/stage(id=${form.id})}">단계 변경</a>
@@ -85,15 +91,16 @@
         <th:block th:if="${historyReady}"><section th:replace="~{history/timeline :: timeline}"></section></th:block>
       </div>
     </div>
-    <section class="panel" th:if="${tableView and !result.isEmpty()}" aria-labelledby="list-title">
-      <div class="panel-heading"><h2 id="list-title">전체 현장</h2><span class="badge" th:text="|${#lists.size(result)}건|">0건</span></div>
+    <section id="customer-results" class="panel customer-table" tabindex="-1" th:if="${tableView and !result.isEmpty()}" aria-labelledby="list-title">
+      <div class="panel-heading"><h2 id="list-title" th:text="${q.isEmpty() and status.isEmpty()?'전체 현장':'검색 결과'}"></h2><span class="badge" th:text="|${projectCount}건|">0건</span></div>
       <div class="table-scroll">
         <table>
           <caption class="sr-only">고객</caption>
           <thead><tr><th scope="col">현장명</th><th scope="col">고객</th><th scope="col">연락처</th><th scope="col">현장 주소</th><th scope="col">진행 상태</th></tr></thead>
           <tbody>
             <tr class="project-row" th:each="project : ${result}">
-              <td class="project-name"><a class="text-link" th:href="@{/customers/detail(projectId=${project.id})}" th:text="${project.projectName}">현장명</a></td>
+              <td class="project-name"><a class="text-link" data-async data-scroll="main" data-focus="main"
+                 th:href="@{/customers/detail(projectId=${project.id},q=${q},status=${status},page=${page},view='table')}" th:text="${project.projectName}">현장명</a></td>
               <td th:text="${project.customerName}">고객명</td>
               <td class="nowrap" th:text="${project.customerPhone}">연락처</td>
               <td class="address-cell" th:text="${project.siteAddress}">현장 주소</td>
@@ -102,8 +109,10 @@
           </tbody>
         </table>
       </div>
+      <div th:replace="~{customer/common :: pagination}"></div>
     </section>
   </main>
 </div>
+<script defer th:src="@{/js/customers.js}"></script>
 </body>
 </html>

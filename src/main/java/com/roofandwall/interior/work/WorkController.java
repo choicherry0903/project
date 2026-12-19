@@ -11,6 +11,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
@@ -120,15 +121,24 @@ public class WorkController {
     @GetMapping("/alerts")
     public String alerts(@AuthenticationPrincipal StaffPrincipal staff, Model model) {
         if (!directory.ready()) return "redirect:/aicounsult";
-        model.addAttribute("board", boards.board(staff.getCompanyId(), staff.getAccountId(), true, "open"));
+        var board = boards.board(staff.getCompanyId(), staff.getAccountId(), true, "open");
+        model.addAttribute("board", board);
+        model.addAttribute("alerts", board.alerts());
+        model.addAttribute("unread", board.unread());
         model.addAttribute("days", WorkBoardService.FOLLOW_UP_DAYS);
         return "work/alerts";
     }
 
     @PostMapping("/alerts/read")
-    public String read(@AuthenticationPrincipal StaffPrincipal staff, @RequestParam String key) {
+    public String read(@AuthenticationPrincipal StaffPrincipal staff, @RequestParam String key, Model model,
+                       @RequestHeader(value = "X-Cms-Fragment", defaultValue = "") String fragment) {
         if (!directory.ready()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
-        boards.acknowledge(staff.getCompanyId(), staff.getAccountId(), key);
+        var alerts = boards.acknowledge(staff.getCompanyId(), staff.getAccountId(), key);
+        if ("alert-results".equals(fragment)) {
+            model.addAttribute("alerts", alerts);
+            model.addAttribute("unread", alerts.stream().filter(a -> !a.read()).count());
+            return "work/alerts :: #alert-results";
+        }
         return "redirect:/alerts";
     }
 }

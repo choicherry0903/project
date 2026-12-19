@@ -226,9 +226,12 @@ public class WorkBoardService {
     }
 
     // POST로 전달한 키가 현재 직원의 유효한 알림인지 재계산한다. 메시지와 경로는 서버에서만 만든다.
-    public void acknowledge(long company, long staff, String key) {
-        var alert = board(company, staff, true, "open").alerts().stream().filter(a -> a.key().equals(key))
+    public List<Alert> acknowledge(long company, long staff, String key) {
+        var alerts = board(company, staff, true, "open").alerts();
+        var alert = alerts.stream().filter(a -> a.key().equals(key))
                 .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!alert.read()) repository.markRead(company, staff, alert);
+        return alerts.stream().map(a -> a.key().equals(key) ? a.asRead() : a)
+                .sorted(Comparator.comparing(Alert::read)).toList();
     }
 }

@@ -52,7 +52,7 @@ public class DraftController {
         model.addAttribute("selected",selected);
         model.addAttribute("projects",customers.findAll(company));
         if (projectId==null) return null;
-        var project=customers.requireDetail(company,projectId);
+        var project=customers.requireProject(company,projectId);
         var doc=composer.compose(company,project,selected,recordId);
         String basis=digest(company+"|"+projectId+"|"+kind+"|"+doc.recordId()+"|"+doc.evidence()+"|"+doc.text());
         model.addAttribute("project",project);

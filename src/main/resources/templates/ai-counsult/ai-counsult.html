@@ -5,14 +5,16 @@
 <a class="skip-link" href="#main">본문으로 이동</a>
 <div class="app-shell">
   <aside th:replace="~{layout/base :: sidebar('ai')}"></aside>
-  <main id="main" class="main-content">
+  <main id="main" class="main-content"
+        th:attr="data-view-url=${selectedProject == null} ? @{/aicounsult} : @{/aicounsult(projectId=${selectedProject.id})}">
     <header class="page-header"><div><p class="eyebrow">현장 기록을 바탕으로 답변</p><h1>AI 상담 정리</h1><p class="description">현장을 선택하고 진행 상태나 상담에서 확인한 고객 요청을 질문하세요.</p></div>
       <a class="button" th:if="${careReady}" th:href="@{/drafts(projectId=${selectedProject?.id})}">문서 초안 작성</a>
     </header>
     <section class="panel" aria-labelledby="chat-title">
       <div class="panel-heading"><h2 id="chat-title">AI에게 질문하기</h2></div>
       <div class="panel-body">
-        <form class="result-fields" th:action="@{/aicounsult/chat}" method="post">
+        <form class="result-fields" th:action="@{/aicounsult/chat}" method="post" data-async
+              data-wait="AI가 질문을 검토하고 있습니다…" data-scroll="chat-result" data-focus="chat-result">
           <div class="field">
             <label for="chat-project">질문할 현장</label>
             <select id="chat-project" name="projectId" aria-describedby="project-help">
@@ -38,8 +40,8 @@
           </div>
           <button class="button primary" type="submit">질문 보내기</button>
         </form>
-        <p role="alert" th:if="${chatError}" th:text="${chatError}"></p>
-        <div th:if="${chatAnswer}">
+        <p class="cms-answer" id="chat-result" role="alert" th:if="${chatError}" th:text="${chatError}"></p>
+        <div class="cms-answer" id="chat-result" th:if="${chatAnswer}">
           <h3 th:text="${selectedProject == null ? 'AI 답변 · 일반 질문' : 'AI 답변 · ' + selectedProject.projectName}"></h3>
           <p style="white-space: pre-wrap; overflow-wrap: anywhere" th:text="${chatAnswer}"></p>
         </div>

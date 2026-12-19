@@ -39,14 +39,6 @@
   .work-stat { grid-template-columns: 1fr; padding: 15px; }
 }
 @media (max-width: 760px) {
-  .sidebar { padding: 14px 16px; gap: 10px; }
-  .sidebar .brand { font-size: 17px; }
-  .sidebar .brand-mark { width: 34px; height: 34px; }
-  .sidebar .brand small { display: none; }
-  .sidebar .session-tools { position: absolute; top: 16px; right: 16px; border: none; padding: 0; gap: 10px; }
-  .sidebar .session-tools p { white-space: nowrap; max-width: 26vw; text-overflow: ellipsis; overflow: hidden; }
-  .sidebar nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1px; }
-  .sidebar nav a { padding: 10px 2px; justify-content: center; }
   .work-page { padding: 22px 14px; }
   .work-page .page-header { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px; }
   .work-page .form-actions { gap: 8px; }

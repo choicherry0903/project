@@ -53,7 +53,7 @@ public class ProjectHistoryController {
     @ModelAttribute(value = "project", binding = false)
     public CustomerItem project(@PathVariable long projectId, @AuthenticationPrincipal StaffPrincipal staff) {
         if (!schema.ready()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
-        return customers.requireDetail(staff.getCompanyId(), projectId);
+        return customers.requireProject(staff.getCompanyId(), projectId);
     }
 
     @InitBinder("draft")

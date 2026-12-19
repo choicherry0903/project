@@ -63,6 +63,33 @@ class CustomerDetailIntegrationTest {
     }
 
     @Test
+    void asyncDetailKeepsListFiltersAndCommonConsultationsWithoutLoadingUnusedHistory() throws Exception {
+        String html = mvc.perform(get("/customers/detail?projectId=101&view=table&status=CONSULTATION&page=2")
+                        .header("X-Cms-Fragment", "main").with(TestStaff.signedIn()))
+                .andExpect(status().isOk()).andExpect(model().attributeDoesNotExist("commonChanges"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("id=\"main\"", "고객 상세", "view=table", "status=CONSULTATION", "page=2",
+                        "공통 상담 2", "맞춤 방음", "&lt;script&gt;상담&lt;/script&gt;")
+                .doesNotContain("<html", "class=\"sidebar\"", "<script>상담</script>");
+        mvc.perform(get("/customers/detail?projectId=202").header("X-Cms-Fragment", "main")
+                        .with(TestStaff.signedIn())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void hiddenConsultationsStillKeepTheProjectAndOriginalCorrectionsInItsPanel() throws Exception {
+        jdbc.update("""
+                INSERT INTO interior_cms.common_item_changes(company_id, customer_id, item_id, author_id, reason, removed)
+                SELECT company_id, customer_id, id, author_id, '중복 기록 제외', TRUE
+                FROM interior_cms.customer_consultation_items WHERE company_id=1 AND customer_id=11
+                """);
+        String html = mvc.perform(get("/customers?projectId=101").header("X-Cms-Fragment", "project-selection")
+                        .with(TestStaff.signedIn()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("현장 101", "현장 미지정 상담 0건", "공통 상담 원문 및 변경 이력 2건",
+                "중복 기록 제외", "맞춤 방음", "목록에서 제외");
+    }
+
+    @Test
     void otherCompanyArchivedAndMissingProjectsReturn404() throws Exception {
         for (String id : new String[]{"202", "303", "999"}) {
             mvc.perform(get("/customers/detail").param("projectId", id).with(TestStaff.signedIn()))

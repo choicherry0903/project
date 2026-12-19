@@ -53,19 +53,26 @@ public class InquiryService {
         public String digits() { return ProjectRegistrationService.phoneDigits(phone); }
     }
 
-    public List<Entry> list(long companyId, String query, String state) {
-        return read(companyId, null, query, state);
+    private static final int PAGE_SIZE = 30;
+    public record Page(List<Entry> entries, long total) {
+        public long pages() { return (total + PAGE_SIZE - 1) / PAGE_SIZE; }
+    }
+
+    public Page page(long companyId, String query, String state, int page) {
+        if (page < 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        return read(companyId, null, query, state, page);
     }
 
     public Entry detail(long companyId, long id) {
-        return read(companyId, id, "", "").stream().findFirst()
+        return read(companyId, id, "", "", 1).entries().stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
-    private List<Entry> read(long companyId, Long id, String query, String state) {
+    private Page read(long companyId, Long id, String query, String state, int page) {
         var sql = """
                 SELECT i.id, c.name, c.phone, i.source, i.memo, i.created_at, i.project_id,
-                       a.display_name AS author, s.display_name AS manager, p.name AS project_name
+                       a.display_name AS author, s.display_name AS manager, p.name AS project_name,
+                       COUNT(*) OVER () AS total
                 FROM interior_cms.quick_inquiries i
                 JOIN interior_cms.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
                 JOIN interior_cms.staff_accounts a ON a.company_id = i.company_id AND a.id = i.author_id
@@ -82,15 +89,24 @@ public class InquiryService {
                    OR POSITION(LOWER(:query) IN LOWER(i.memo)) > 0
                    OR (:phone <> '' AND POSITION(:phone IN REGEXP_REPLACE(c.phone, '[^0-9]', '', 'g')) > 0))
                 """;
-        var statement = jdbc.sql(sql + " ORDER BY CASE WHEN i.project_id IS NULL THEN 0 ELSE 1 END, i.id DESC")
-                .param("company", companyId);
+        var statement = jdbc.sql(sql + " ORDER BY CASE WHEN i.project_id IS NULL THEN 0 ELSE 1 END, i.id DESC"
+                        + " LIMIT :limit OFFSET :offset")
+                .param("company", companyId).param("limit", PAGE_SIZE).param("offset", (long) (page - 1) * PAGE_SIZE);
         if (id != null) statement.param("id", id);
         if (!query.isBlank()) statement.param("query", query).param("phone",
                 query.matches("[0-9+(). -]+") ? ProjectRegistrationService.phoneDigits(query) : "");
-        return statement.query((rs, n) -> new Entry(rs.getLong("id"), rs.getString("name"),
+        return statement.query(rs -> {
+            var entries = new java.util.ArrayList<Entry>();
+            long total = 0;
+            while (rs.next()) {
+                total = rs.getLong("total");
+                entries.add(new Entry(rs.getLong("id"), rs.getString("name"),
                 rs.getString("phone"), rs.getString("source"), rs.getString("memo"), rs.getString("author"),
                 DISPLAY_TIME.format(rs.getObject("created_at", OffsetDateTime.class)), rs.getString("manager"),
-                rs.getObject("project_id", Long.class), rs.getString("project_name"))).list();
+                rs.getObject("project_id", Long.class), rs.getString("project_name")));
+            }
+            return new Page(entries, total);
+        });
     }
 
     record Replay(long id, boolean same) {}

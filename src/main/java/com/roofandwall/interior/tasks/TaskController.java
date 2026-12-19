@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -88,7 +89,7 @@ public class TaskController {
                 projectId = inquiry.projectId();
                 model.addAttribute("converted", true);
             }
-            var project = customers.requireDetail(companyId, projectId);
+            var project = customers.requireProject(companyId, projectId);
             model.addAttribute("taskSubject", project.getCustomerName() + " › " + project.getProjectName());
             model.addAttribute("backPath", "/customers?projectId=" + projectId);
             model.addAttribute("actionPath", "/customers/" + projectId + "/tasks/new");
@@ -142,11 +143,18 @@ public class TaskController {
 
     @PostMapping("/tasks/{id}/toggle")
     public String toggle(@PathVariable long id, @RequestParam Long version,
+                         @RequestHeader(value = "X-Cms-Fragment", defaultValue = "") String fragment,
                          @RequestParam(defaultValue = "") String returnTo,
                          @RequestParam(defaultValue = "") String view, @RequestParam(required = false) Boolean mine,
                          @AuthenticationPrincipal StaffPrincipal staff, Model model, RedirectAttributes redirect) {
         try {
             var task = tasks.toggle(staff.getCompanyId(), id, staff.getAccountId(), version);
+            if ("task-results".equals(fragment)) {
+                model.addAttribute("tasks", task.projectId() != null
+                        ? tasks.forProject(staff.getCompanyId(), task.projectId())
+                        : tasks.forInquiry(staff.getCompanyId(), task.inquiryId()));
+                return "tasks/list :: rows";
+            }
             if (!"home".equals(returnTo)) return "redirect:" + task.returnPath();
             if (Set.of("open", "late", "today", "done").contains(view)) redirect.addAttribute("view", view);
             if (mine != null) redirect.addAttribute("mine", mine);

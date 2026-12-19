@@ -15,10 +15,10 @@
   </div>
   <div th:replace="~{tasks/list :: rows(${inquiryTasks})}"></div>
 </section>
-<div th:fragment="rows(tasks)" class="panel-body">
+<div th:fragment="rows(tasks)" id="task-results" class="panel-body">
   <p class="task-empty" th:if="${#lists.isEmpty(tasks)}">예약된 후속 업무가 없습니다.</p>
   <ul th:unless="${#lists.isEmpty(tasks)}" class="task-list">
-    <li th:each="item : ${tasks}">
+    <li th:each="item : ${tasks}" th:classappend="${item.completed() ? 'is-complete' : ''}">
       <div class="task-details">
         <div class="task-title">
           <a th:href="@{/tasks/{id}/edit(id=${item.id()})}" th:text="${item.kind()}"></a>
@@ -35,7 +35,8 @@
     </li>
   </ul>
 </div>
-<form th:fragment="toggle(item)" method="post" th:action="@{/tasks/{id}/toggle(id=${item.id()})}">
+<form th:fragment="toggle(item)" method="post" data-async="task-results" data-success="업무 상태를 변경했습니다."
+      th:action="@{/tasks/{id}/toggle(id=${item.id()})}">
   <input type="hidden" name="version" th:value="${item.version()}">
   <button class="button compact" type="submit" th:text="${item.completed() ? '재개' : '완료'}"
           th:attr="aria-label=|${item.kind()} ${item.completed() ? '재개' : '완료'}|"></button>

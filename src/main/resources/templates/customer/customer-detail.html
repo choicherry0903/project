@@ -5,46 +5,59 @@
 <a class="skip-link" href="#main">본문으로 이동</a>
 <div class="app-shell">
   <aside th:replace="~{layout/base :: sidebar('detail')}"></aside>
-  <main id="main" class="main-content">
+  <main id="main" tabindex="-1" class="main-content customer-detail" data-title="고객 상세"
+        th:with="back=${tableView} ? @{/customers(view='table',q=${q},status=${status},page=${page})} : @{/customers(q=${q},status=${status},page=${page})}">
     <header class="page-header">
-      <div><p class="eyebrow"><a th:href="@{/customers}">고객</a> &gt; 상세</p><h1>고객 상세</h1><p class="description">등록한 고객·현장 정보와 상담 내용을 확인합니다.</p></div>
-      <a class="button" th:href="@{/customers}">목록으로</a>
+      <div><p class="eyebrow"><a data-async data-scroll="main" th:href="${back}">고객</a> &gt; 상세</p><h1>고객 상세</h1>
+        <p class="description" th:if="${selected}" th:text="|${form.customerName} · ${form.projectName}|"></p>
+      </div>
+      <a class="button" data-async data-scroll="main" data-focus="main" th:href="${back}">← 목록으로</a>
     </header>
     <div class="notice" th:unless="${selected}"><span>고객 목록에서 현장명을 선택하면 상세 정보를 확인할 수 있습니다.</span></div>
     <div class="empty-state" th:unless="${selected}">
       <h2>조회할 현장을 선택해 주세요</h2><p>등록된 고객과 현장, 상담 내용이 여기에 표시됩니다.</p>
-      <a class="button primary" th:href="@{/customers}">고객 목록 보기</a>
+      <a class="button primary" data-async data-scroll="main" data-focus="customer-query" th:href="${back}">고객 목록 보기</a>
     </div>
     <div id="customer-detail-fields" th:if="${selected}" th:object="${form}">
       <th:block th:if="${siteReady}"><nav th:replace="~{site/nav :: tabs(${form},'overview')}"></nav></th:block>
       <div class="form-actions detail-links">
-        <a class="text-link" th:href="@{/customers(projectId=${form.id})}">현장별 보기</a>
+        <a class="text-link" data-async data-scroll="project-selection" data-focus="project-selection" th:href="@{/customers(projectId=${form.id},q=${q},status=${status},page=${page})}">현장별 보기</a>
         <a class="text-link" th:href="@{/aicounsult(projectId=${form.id})}">AI 상담 정리</a>
         <a class="text-link" th:if="${briefingReady}" th:href="@{/drafts(projectId=${form.id})}">문서 초안</a>
         <a class="button compact" th:if="${historyReady}" th:href="@{/customers/{id}/projects/new(id=${form.id})}">현장 추가</a>
         <a class="button compact" th:if="${historyReady}" th:href="@{/customers/{id}/stage(id=${form.id})}">단계 변경</a>
         <a class="button compact primary" th:if="${historyReady}" th:href="@{/customers/{id}/consultations/new(id=${form.id})}">＋ 상담 추가</a>
       </div>
-      <section class="panel" aria-labelledby="customer-title">
-        <div class="panel-heading"><h2 id="customer-title">고객 정보</h2><span class="badge">상세 조회</span></div>
+      <div class="customer-jumps" role="navigation" aria-label="상세 바로가기">
+        <a href="#customer-info">고객 정보</a>
+        <a href="#project-info">현장 정보</a>
+        <a href="#customer-tasks" th:if="${workReady}" th:text="|후속 업무 ${projectTasks.size()}|"></a>
+        <a href="#customer-history" th:if="${historyReady}" th:text="|현장 이력 ${history.size()}|"></a>
+        <a href="#customer-records" th:text="|공통 상담 ${form.consultationItems.size()}|"></a>
+      </div>
+      <section class="panel" id="customer-info" aria-labelledby="customer-title">
+        <div class="panel-heading"><h2 id="customer-title">고객 정보</h2>
+          <a class="text-link" th:href="@{/customers/{id}/edit(id=${form.id})}">정보 수정 →</a>
+        </div>
         <div class="panel-body form-grid">
           <div class="field"><label for="customerName">고객명</label><input id="customerName" name="customerName" th:value="*{customerName}" autocomplete="name" maxlength="50" readonly></div>
           <div class="field"><label for="customerPhone">연락처</label><input id="customerPhone" name="customerPhone" th:value="*{customerPhone}" type="tel" autocomplete="tel" maxlength="15" readonly></div>
           <div class="field full-row"><label for="memo">고객 공통 메모</label><textarea id="memo" th:text="*{memo}" rows="2" readonly></textarea></div>
         </div>
       </section>
-      <section class="panel" aria-labelledby="project-title">
+      <section class="panel" id="project-info" aria-labelledby="project-title">
         <div class="panel-heading"><h2 id="project-title">현장 정보</h2></div>
         <div class="panel-body form-grid">
           <div class="field"><label for="projectName">현장명</label><input id="projectName" name="projectName" th:value="*{projectName}" maxlength="100" readonly></div>
           <div class="field"><label for="status">진행 상태</label><input id="status" name="status" th:value="${form.statusLabel()}" readonly></div>
           <div class="field full-row"><label for="siteAddress">현장 주소</label><input id="siteAddress" name="siteAddress" th:value="*{siteAddress}" autocomplete="street-address" readonly></div>
+          <p th:if="${form.onHold}" class="full-row hold-text" th:text="|보류 사유 · ${form.holdReason ?: '미입력'}|"></p>
           <div th:if="${workReady}" class="full-row"><div th:replace="~{assignment/summary :: summary}"></div></div>
         </div>
       </section>
-      <th:block th:if="${workReady}"><section th:replace="~{tasks/list :: projectTasks}"></section></th:block>
-      <th:block th:if="${historyReady}"><section th:replace="~{history/timeline :: timeline}"></section></th:block>
-      <section class="panel" aria-labelledby="consultation-title">
+      <div id="customer-tasks" th:if="${workReady}"><section th:replace="~{tasks/list :: projectTasks}"></section></div>
+      <div id="customer-history" th:if="${historyReady}"><section th:replace="~{history/timeline :: timeline}"></section></div>
+      <section class="panel" id="customer-records" aria-labelledby="consultation-title">
         <div class="panel-heading"><h2 id="consultation-title">고객 공통 상담 · 현장 미지정</h2><span class="badge" th:text="|${#lists.size(form.consultationItems)}건|">0건</span></div>
         <div class="panel-body">
           <p class="help" th:if="${#lists.isEmpty(form.consultationItems)}">등록된 상담 내용이 없습니다.</p>
@@ -67,9 +80,10 @@
           </div>
         </div>
       </section>
-      <div class="form-actions"><a class="button primary" th:href="@{/customers/{id}/edit(id=${form.id})}">수정</a><a class="button" th:href="@{/customers/{id}/delete(id=${form.id})}">삭제 · 고객 보관</a><a class="button" th:href="@{/customers}">목록으로</a></div>
+      <div class="form-actions"><a class="button primary" th:href="@{/customers/{id}/edit(id=${form.id})}">수정</a><a class="button" th:href="@{/customers/{id}/delete(id=${form.id})}">삭제 · 고객 보관</a><a class="button" data-async data-scroll="main" data-focus="main" th:href="${back}">목록으로</a></div>
     </div>
   </main>
 </div>
+<script defer th:src="@{/js/customers.js}"></script>
 </body>
 </html>

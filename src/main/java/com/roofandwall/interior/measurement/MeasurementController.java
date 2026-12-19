@@ -70,7 +70,7 @@ public class MeasurementController {
     }
 
     private Measurement prepare(long companyId, long projectId, Long id, Model model) {
-        model.addAttribute("project", customers.requireDetail(companyId, projectId));
+        model.addAttribute("project", customers.requireProject(companyId, projectId));
         var rooms = measurements.rooms(companyId, projectId);
         var current = MeasurementService.current(rooms, id);
         model.addAttribute("rooms", rooms);

@@ -33,21 +33,72 @@ public class ScheduleService {
         this.finance = finance;
     }
 
-    public List<Person> directory(long company) {
-        return jdbc.sql("""
+    private static final String PEOPLE = """
                 SELECT 'S' AS kind,id,display_name AS name,'직원' AS info,
                        active AND (email IS NULL OR email_verified_at IS NOT NULL) AS available
                 FROM interior_cms.staff_accounts WHERE company_id=:company
                 UNION ALL
                 SELECT 'P',id,name,COALESCE(company_name,trade,'외부 인력'),active
                 FROM interior_cms.partner_workers WHERE company_id=:company
-                ORDER BY kind DESC, name, id
-                """).param("company", company).query((rs,i) -> new Person(rs.getString("kind") + rs.getLong("id"),
-                rs.getString("name"),rs.getString("info"),rs.getBoolean("available"),false)).list();
+                """;
+
+    private static Person person(ResultSet rs) throws SQLException {
+        return new Person(rs.getString("kind") + rs.getLong("id"), rs.getString("name"),
+                rs.getString("info"), rs.getBoolean("available"), false);
+    }
+
+    public List<Person> directory(long company) {
+        return jdbc.sql(PEOPLE + " ORDER BY kind DESC, name, id")
+                .param("company", company).query((rs,i) -> person(rs)).list();
+    }
+
+    public record ProjectChoice(long id, String projectName, String customerName) {}
+    public record CalendarFilters(List<ProjectChoice> projects, List<Person> people) {}
+
+    // 기간만 바꾸면 선택한 현장·작업자의 소속만 확인한다. 첫 화면도 전화번호나 상담 정보는 읽지 않는다.
+    public CalendarFilters calendarFilters(long company, Long project, String worker, boolean gridOnly) {
+        if (gridOnly && project == null && worker.isEmpty()) return new CalendarFilters(List.of(), List.of());
+        var projects = new ArrayList<ProjectChoice>();
+        var people = new ArrayList<Person>();
+        String limit = gridOnly ? " WHERE (kind='C' AND id=:project) OR (kind=:kind AND id=:worker)" : "";
+        var query = jdbc.sql("""
+                SELECT kind,id,name,info,available FROM (
+                """ + PEOPLE + """
+                UNION ALL
+                SELECT 'C',p.id,p.name,c.name,TRUE
+                FROM interior_cms.construction_projects p
+                JOIN interior_cms.customers c ON c.company_id=p.company_id AND c.id=p.customer_id
+                WHERE p.company_id=:company AND NOT c.archived
+                ) choices
+                """ + limit + " ORDER BY kind DESC, CASE WHEN kind='C' THEN id END DESC, name, id")
+                .param("company", company);
+        if (gridOnly) {
+            query.param("project", project)
+                    .param("kind", worker.isEmpty() ? "" : worker.substring(0,1))
+                    .param("worker", worker.isEmpty() ? null : workerId(worker));
+        }
+        query.query(rs -> {
+            if ("C".equals(rs.getString("kind")))
+                projects.add(new ProjectChoice(rs.getLong("id"), rs.getString("name"), rs.getString("info")));
+            else people.add(person(rs));
+        });
+        if (project != null && projects.stream().noneMatch(p -> p.id() == project)
+                || !worker.isEmpty() && people.stream().noneMatch(p -> p.code().equals(worker)))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return new CalendarFilters(projects, people);
+    }
+
+    private static long workerId(String worker) {
+        try {
+            if (worker.startsWith("S") || worker.startsWith("P")) return Long.parseLong(worker.substring(1));
+        } catch (NumberFormatException invalid) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
     public List<Schedule> forProject(long company, long project) {
-        return read(company, project, null, null, null);
+        return read(company, project, null, null, null, "");
     }
 
     public String contract(long company, long project) {
@@ -61,14 +112,12 @@ public class ScheduleService {
     }
 
     public Schedule require(long company, long project, long id) {
-        return read(company, project, id, null, null).stream().findFirst()
+        return read(company, project, id, null, null, "").stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     public List<Schedule> period(long company, Long project, LocalDate start, LocalDate end, String worker) {
-        var entries = read(company, project, null, start.atStartOfDay(), end.atStartOfDay());
-        if (worker.isEmpty()) return entries;
-        return entries.stream().filter(s -> s.workers().stream().anyMatch(p -> p.code().equals(worker))).toList();
+        return read(company, project, null, start.atStartOfDay(), end.atStartOfDay(), worker);
     }
 
     private static OffsetDateTime at(LocalDateTime date) { return date.atZone(Schedule.SEOUL).toOffsetDateTime(); }
@@ -76,26 +125,40 @@ public class ScheduleService {
         return rs.getObject(key, OffsetDateTime.class).atZoneSameInstant(Schedule.SEOUL).toLocalDateTime();
     }
 
-    private List<Schedule> read(long company, Long project, Long id, LocalDateTime from, LocalDateTime until) {
-        String sql = """
-                SELECT s.*,p.name AS site,c.name AS customer,
+    private List<Schedule> read(long company, Long project, Long id, LocalDateTime from, LocalDateTime until, String worker) {
+        boolean calendar = from != null;
+        String detail = calendar ? "" : """
+                    ,s.notes,
                     (SELECT MIN(l.work_date) FROM interior_cms.work_logs l WHERE l.company_id=s.company_id AND l.schedule_id=s.id) AS first_log,
                     (SELECT MAX(l.work_date) FROM interior_cms.work_logs l WHERE l.company_id=s.company_id AND l.schedule_id=s.id) AS last_log
+                """;
+        // 필터는 일정에만 적용한다. 해당 공정의 팀장과 동료는 모두 표시한다.
+        String assignment = worker.startsWith("S") ? "worker_assignments" : "partner_assignments";
+        String assigned = worker.isEmpty() ? "" : """
+                AND EXISTS (SELECT 1 FROM interior_cms.%s a
+                            WHERE a.company_id=s.company_id AND a.schedule_id=s.id AND a.worker_id=:worker)
+                """.formatted(assignment);
+        String sql = """
+                SELECT s.id,s.version,s.project_id,s.type,s.starts_at,s.ends_at,s.status,s.delay_reason,
+                       p.name AS site,c.name AS customer %s
                 FROM interior_cms.work_schedules s
                 JOIN interior_cms.construction_projects p ON p.company_id=s.company_id AND p.id=s.project_id
                 JOIN interior_cms.customers c ON c.company_id=p.company_id AND c.id=p.customer_id AND NOT c.archived
                 WHERE s.company_id=:company
-                """ + (project == null ? "" : " AND s.project_id=:project") + (id == null ? "" : " AND s.id=:id")
+                """.formatted(detail) + assigned
+                + (project == null ? "" : " AND s.project_id=:project") + (id == null ? "" : " AND s.id=:id")
                 + (from == null ? "" : " AND s.status <> 'CANCELLED' AND s.starts_at < :until AND s.ends_at > :fromDate")
                 + " ORDER BY s.starts_at, s.id";
         var query = jdbc.sql(sql).param("company",company);
+        if (!worker.isEmpty()) query.param("worker", workerId(worker));
         if (project != null) query.param("project",project);
         if (id != null) query.param("id",id);
         if (from != null) query.param("fromDate", at(from)).param("until", at(until));
         var items = query.query((rs,i) -> new Schedule(rs.getLong("id"),rs.getLong("version"),rs.getLong("project_id"),
                 rs.getString("site"),rs.getString("customer"),rs.getString("type"),local(rs,"starts_at"),local(rs,"ends_at"),
-                rs.getString("status"),rs.getString("notes"),rs.getString("delay_reason"),rs.getObject("first_log", LocalDate.class),
-                rs.getObject("last_log",LocalDate.class),new ArrayList<>())).list();
+                rs.getString("status"),calendar ? null : rs.getString("notes"),rs.getString("delay_reason"),
+                calendar ? null : rs.getObject("first_log", LocalDate.class),
+                calendar ? null : rs.getObject("last_log",LocalDate.class),new ArrayList<>())).list();
         if (items.isEmpty()) return items;
         Map<Long,Schedule> byId = new HashMap<>();
         items.forEach(e -> byId.put(e.id(),e));
@@ -206,7 +269,7 @@ public class ScheduleService {
                     }).list();
             if (!found.equals(ids)) throw new IllegalArgumentException("현재 업체의 활성 직원 또는 협력 인력만 배정할 수 있습니다.");
         }
-        for (var other : read(company,null,null,form.getStartsAt(),form.getEndsAt())) {
+        for (var other : read(company,null,null,form.getStartsAt(),form.getEndsAt(),"")) {
             if (old != null && old.id() == other.id()) continue;
             for (var person : other.workers()) {
                 if (selected.contains(person.code())) throw new IllegalArgumentException(

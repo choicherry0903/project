@@ -20,7 +20,7 @@ public class OperationsSite {
     }
 
     public CustomerItem require(long companyId, long projectId) {
-        return customers.requireDetail(companyId, projectId);
+        return customers.requireProject(companyId, projectId);
     }
 
     // 보관 확인 후 새 작업 기록이 누락되지 않도록 고객 단위로 쓰기 순서를 맞춘다.

@@ -44,20 +44,30 @@ public class PhotoController {
     }
 
     private void prepare(long company, long projectId, Model model) {
+        var suggestions = new LinkedHashSet<>(prepareGallery(company, projectId, model));
+        measurements.latest(company, projectId).forEach(room -> suggestions.add(room.roomName()));
+        model.addAttribute("suggestions", suggestions);
+    }
+
+    private List<String> prepareGallery(long company, long projectId, Model model) {
         model.addAttribute("project", customers.findDetail(company, projectId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
         model.addAttribute("phases", PhotoForm.PHASES);
         var rooms = photos.rooms(company, projectId);
         model.addAttribute("rooms", rooms);
-        var suggestions = new LinkedHashSet<>(rooms);
-        measurements.latest(company, projectId).forEach(room -> suggestions.add(room.roomName()));
-        model.addAttribute("suggestions", suggestions);
+        return rooms;
     }
 
     @GetMapping
     public String gallery(@AuthenticationPrincipal StaffPrincipal staff, @PathVariable long projectId,
+                          @RequestHeader(value="X-Cms-Fragment", defaultValue="") String fragment,
                           @RequestParam(defaultValue = "") String roomName, @RequestParam(defaultValue = "") String phase,
                           @RequestParam(defaultValue = "1") int page, Model model) {
+        if ("photo-results".equals(fragment)) {
+            prepareGallery(staff.getCompanyId(), projectId, model);
+            loadGallery(staff.getCompanyId(), projectId, roomName.strip(), phase, page, model);
+            return "photo/gallery :: #photo-results";
+        }
         prepare(staff.getCompanyId(), projectId, model);
         var form = new PhotoForm();
         form.setRequestKey(UUID.randomUUID().toString());

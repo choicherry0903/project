@@ -112,4 +112,46 @@ class HomeQueryCountTest {
                 VALUES(1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?,'잔금',CURRENT_DATE,1000)
                 """, id);
     }
+
+    @Test
+    void screenRequestsMeasureQueryAndResponseCosts() throws Exception {
+        db.update("""
+                INSERT INTO interior_cms.staff_accounts(id,company_id,username,display_name,role,password_hash,active)
+                VALUES(1,1,'owner','관리자','ADMIN','unused',true)
+                """);
+        for (int i = 1; i <= 36; i++) addProject(i);
+        home(1);
+        screen("/customers", "main");
+        screen("/customers?projectId=1", "project-selection");
+        screen("/customers/detail?projectId=1", "main");
+        screen("/schedule", "schedule-grid");
+        screen("/customers/1/photos", "photo-results");
+        screen("/customers/1/measurements", "main");
+        screen("/customers/1/estimates", "main");
+        screen("/customers/1/repairs", "main");
+        screen("/customers/1/logs", "main");
+        screen("/inquiries", "main");
+        screen("/finance", "main");
+    }
+
+    private void screen(String url, String fragment) throws Exception {
+        var staff = new StaffPrincipal(1, 1, "owner", "unused", "관리자", "ADMIN", true);
+        long before = reads();
+        var page = mvc.perform(get(url).with(user(staff))).andExpect(status().isOk())
+                .andReturn().getResponse();
+        long full = reads() - before;
+        before = reads();
+        var slice = mvc.perform(get(url).header("X-Cms-Fragment", fragment).with(user(staff)))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        long partial = reads() - before;
+        assertThat(partial).as(url).isLessThanOrEqualTo(full);
+        if (!url.endsWith("/measurements") && !url.endsWith("/estimates")) {
+            assertThat(slice.getContentAsString()).as(url).contains("id=\"" + fragment + "\"")
+                    .doesNotContain("<html", "class=\"sidebar\"");
+            assertThat(slice.getContentAsByteArray().length).as(url).isLessThan(page.getContentAsByteArray().length);
+        }
+        if (!fragment.equals("main")) assertThat(partial).as(url).isLessThan(full);
+        System.out.printf("Screen %s SQL %d/%d bytes %d/%d%n", url, full, partial,
+                page.getContentAsByteArray().length, slice.getContentAsByteArray().length);
+    }
 }

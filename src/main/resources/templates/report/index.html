@@ -19,8 +19,9 @@
     <section class="panel">
       <div class="panel-heading">
         <h2 th:text="|${report.month.year}년 ${report.month.monthValue}월 실적|"></h2>
-        <form class="report-month" method="get" th:action="@{/finance}">
-          <input type="month" name="month" aria-label="조회 월" th:value="${report.month}" required>
+        <form class="report-month" method="get" data-async th:action="@{/finance}">
+          <a class="text-link" th:if="${!report.month.equals(currentMonth)}" data-async th:href="@{/finance}">이번 달</a>
+          <input data-auto-submit type="month" name="month" aria-label="조회 월" th:value="${report.month}" required>
           <button class="button compact" type="submit">조회</button>
         </form>
       </div>
@@ -50,6 +51,7 @@
     </section>
     <section class="panel">
       <div class="panel-heading"><h2>현장별 손익</h2><span class="badge" th:text="|목표 미달 ${report.below()}개 현장|"></span></div>
+      <div th:replace="~{layout/base :: rowSearch('.report-row', '고객명 또는 현장명 검색', 'is-low', '목표 미달만')}"></div>
       <div class="empty-state" th:if="${report.sites.isEmpty()}">
         <h3>계약, 예산 또는 원가가 등록된 현장이 없습니다.</h3>
         <a class="button" th:href="@{/customers}">고객·현장 찾기</a>

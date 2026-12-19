@@ -174,7 +174,7 @@
     <p class="empty-state compact-empty" th:if="${data.trades.isEmpty()}">공정별 예산 또는 비용을 등록하면 집행 내역이 표시됩니다.</p>
   </section>
   <script>
-  (() => {
+  function setupPerformance() {
     const root = document.getElementById('performance');
     const columns = root.querySelectorAll('.perf-column');
     const current = root.querySelector('.perf-focus');
@@ -209,7 +209,11 @@
     }
     select.addEventListener('change', showRows);
     showRows();
-  })();
+  }
+  setupPerformance();
+  document.addEventListener('cms:updated', event => {
+    if (event.detail.target.id === 'main') setupPerformance();
+  });
   </script>
 </section>
 </body></html>

@@ -208,6 +208,18 @@ class AICounsultIntegrationTest {
     }
 
     @Test
+    void asyncQuestionReturnsEscapedAnswerAndAReusableForm() throws Exception {
+        aiServer.expect(requestTo("http://ai-service.test/chat"))
+                .andRespond(withSuccess("{\"answer\":\"<b>답변</b>\"}", MediaType.APPLICATION_JSON));
+        var reply = mvc.perform(post("/aicounsult/chat").with(TestStaff.signedIn()).with(csrf())
+                        .param("message", "준비 사항").header("X-Cms-Fragment", "main"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(reply).contains("id=\"main\"", "id=\"chat-result\"", "&lt;b&gt;답변&lt;/b&gt;", "_csrf")
+                .contains("data-view-url=\"/aicounsult\"")
+                .doesNotContain("<html", "<b>답변</b>");
+    }
+
+    @Test
     void supportsGeneralQuestionWithoutProjectContext() throws Exception {
         aiServer.expect(requestTo("http://ai-service.test/chat"))
                 .andExpect(method(HttpMethod.POST))

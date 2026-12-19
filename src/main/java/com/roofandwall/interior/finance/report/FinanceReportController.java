@@ -43,6 +43,7 @@ public class FinanceReportController {
     @GetMapping("/finance")
     public String dashboard(@AuthenticationPrincipal StaffPrincipal staff, @RequestParam(required=false) String month, Model model) {
         var period=YearMonth.now(clock.withZone(ZoneId.of("Asia/Seoul")));
+        model.addAttribute("currentMonth", period);
         if (month!=null && !month.isBlank()) {
             if (!month.matches("[0-9]{4}-(0[1-9]|1[0-2])") || month.startsWith("0000"))
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST);

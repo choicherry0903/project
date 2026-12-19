@@ -1,4 +1,6 @@
 .sched { min-width: 0; overflow-wrap: anywhere; }
+/* 현장과 기준일이 일치하는 달력을 받은 뒤에만 등록할 수 있다. */
+:is(.cms-loading .sched, .sched-pending) :is(#schedule-add, .sched-date a:not([data-async])) { visibility: hidden; }
 .sched button:enabled, .sched summary, .sched-crew label { cursor: pointer; }
 .sched [hidden] { display: none; }
 .sched .panel-heading { min-height: 60px; flex-wrap: wrap; }
@@ -10,6 +12,11 @@
 .sched .field { font-weight: 600; font-size: 13px; }
 .sched-filter .text-link { padding: 12px 4px; }
 .sched-filter .button { min-height: 46px; }
+.sched-calendar { scroll-margin-top:16px; }
+.sched-period a { color:var(--accent); font-size:22px; line-height:1; }
+.sched-period h2 { text-align:center; font-variant-numeric:tabular-nums; }
+.sched-entry-count { color:var(--muted); font-size:11px; white-space:nowrap; }
+.sched-vacancies { display:none; }
 .sched-tabs, .sched-summary, .sched-item { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .sched-tabs a { display: inline-grid; place-items: center; min-width: 36px; min-height: 36px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; font-weight: 600; }
 .sched-tabs a:hover, .sched-date a:hover { background: #e6f0e9; color: var(--accent); }
@@ -18,8 +25,10 @@
 .sched-grid.day { grid-template-columns: 1fr; }
 .sched-day { background: #fff; min-height: 98px; padding: 8px; }
 .sched-day.today { background: #f2f8f2; box-shadow: inset 0 0 0 2px #75a894; }
-.sched-date { display: flex; align-items: center; justify-content: space-between; }
+.sched-date { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; }
 .sched-date a { padding: 6px; font-size: 12px; font-weight: 600; border-radius: 5px; }
+.sched-date a[aria-current=date] { color:#fff; background:var(--accent); }
+.sched-date a + a, .sched-entry-count + a { color:var(--accent); font-size:15px; }
 .sched-chip { display: grid; padding: 8px; gap: 4px; margin-top: 5px; font-size: 12px; color: #355a75; background: #edf4fa; border-left: 3px solid #7298b3; border-radius: 5px; }
 .sched-chip:hover { outline: 1px solid; }
 .sched-chip { word-break:keep-all; gap:2px; }
@@ -28,7 +37,7 @@
 .sched-time span:last-child { font-weight:700; }
 .sched-grid .sched-chip > * { min-width:0; }
 .sched .sched-options summary { padding:12px 16px; color:var(--accent); }
-.sched-options summary .badge { margin-left:8px; }
+.sched-options summary .badge { margin-left:8px; white-space:normal; overflow-wrap:anywhere; }
 @media(min-width:761px) {
   .sched-options[open] summary { display:none; }
 }
@@ -53,6 +62,12 @@
 .sched-crew label:has(:checked) { background: #edf6f1; color: #155843; }
 .sched-crew input { width: 17px; height: 17px; flex: 0 0 17px; accent-color: var(--accent); }
 .sched details summary { color: #8b3a28; font-weight: 600; }
+.ops-workers [hidden] { display:none; }
+.ops-workers { min-width:0; }
+.worker-search { display:grid; padding:18px 20px; gap:14px; align-items:end; grid-template-columns:minmax(0,1fr) 180px auto; }
+.worker-search .field { font-size:13px; font-weight:600; }
+.worker-search button { min-height:46px; cursor:pointer; }
+.worker-group .text-link { min-height:36px; display:inline-flex; align-items:center; }
 @media (max-width: 1140px) {
   .sched-filter { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .sched-filter .text-link { grid-column: 1 / -1; padding: 0; }
@@ -65,16 +80,37 @@
   .sched-grid, .sched-columns { grid-template-columns: minmax(0, 1fr); }
   .sched-day { grid-column-start: 1 !important; padding: 12px; min-height: 0; }
   .sched-grid.month .vacant:not(.today) { display: none; }
+  .sched-vacancies { display:flex; align-items:center; gap:8px; color:#52665f; padding:10px 14px; font-size:13px; border-bottom:1px solid var(--line); }
+  .sched-vacancies input { width:18px; height:18px; accent-color:var(--accent); }
+  .sched-vacancies:has(:checked) + .sched-grid.month .vacant { display:block; }
+  .sched-date { justify-content:flex-start; gap:10px; }
+  .sched-date a { padding:9px; font-size:14px; }
+  .sched-date a:not(:first-child) { margin-left:auto; padding:8px 14px; background:#edf5f0; }
   .sched-columns { gap: 0; }
   .sched-chip { padding: 12px; font-size: 14px; }
   .sched .button, .sched-tabs a { min-height: 44px; }
   .sched input:not([type=checkbox]), .sched select, .sched textarea { font-size: 16px; }
 }
+@media (max-width:760px) {
+  .worker-search { grid-template-columns:minmax(0,1fr) auto; padding:14px; gap:10px; }
+  .worker-search .field:first-child { grid-column:1/-1; }
+  .worker-search :is(input,select) { font-size:16px; }
+  .worker-group .text-link, .worker-group .button { min-height:40px; }
+  .ops-workers .page-header .form-actions { justify-content:start; gap:8px; }
+}
 @media (max-width: 570px) {
   .sched-options, .sched .page-header { margin-bottom:14px; }
   .sched-filter { grid-template-columns: minmax(0, 1fr); }
   .sched .panel-heading, .sched .panel-body { padding: 14px; }
-  .sched-tabs { gap: 6px; }
+  .sched-calendar .panel-heading { gap:10px; }
+  .sched-tabs { width:100%; justify-content:space-between; gap:6px; }
+  .sched-tabs a { min-width:42px; }
+  .sched-period { display:grid; grid-template-columns:auto minmax(0,1fr) auto; }
+  .sched-period h2 { grid-column:2; }
+  #schedule-next { grid-column:3; }
   .sched-tabs h2 { font-size: 14px; }
   .sched .form-actions { justify-content: start; gap: 8px; }
+  .sched .sched-filter { grid-template-columns:minmax(0,1fr) auto; gap:12px; }
+  .sched-filter .field { grid-column:1/-1; }
+  .sched-filter .text-link { grid-column:auto; padding:12px 8px; }
 }

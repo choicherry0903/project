@@ -43,6 +43,11 @@ public class CustomerQueryService {
         return customerRepository.search(companyId, query, status);
     }
 
+    public CustomerRepository.ProjectPage searchPage(long companyId, String query, String status,
+                                                      int page, Long projectId) {
+        return customerRepository.searchPage(companyId, query, status, page, projectId);
+    }
+
     public List<String> projectNames(long companyId, long customerId) {
         return customerRepository.projectNames(companyId, customerId);
     }
@@ -69,11 +74,18 @@ public class CustomerQueryService {
         }
     }
 
+    /** 현장 탭에서 사용하지 않는 공통 상담 내역은 별도로 읽지 않는다. */
+    public Optional<CustomerItem> findProject(long companyId, long projectId) {
+        return customerRepository.findDetail(companyId, projectId);
+    }
+
+    public CustomerItem requireProject(long companyId, long projectId) {
+        return findProject(companyId, projectId).orElseThrow(() ->
+                new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+    }
+
     public Optional<CustomerItem> findDetail(long companyId, long projectId) {
-        return customerRepository.findDetail(companyId, projectId).map(item -> {
-            item.setConsultationItems(customerRepository.findConsultationItems(companyId, item.getCustomerId()));
-            return item;
-        });
+        return customerRepository.detailsWithConsultations(companyId, projectId).map(CustomerRepository.ProjectDetails::form);
     }
 
     public List<CustomerItem.ConsultationItem> findConsultationItems(long companyId, long customerId) {
@@ -85,7 +97,11 @@ public class CustomerQueryService {
     }
 
     public CustomerItem requireDetail(long companyId, long projectId) {
-        return findDetail(companyId, projectId).orElseThrow(() ->
+        return requireWorkspace(companyId, projectId).form();
+    }
+
+    public CustomerRepository.ProjectDetails requireWorkspace(long companyId, long projectId) {
+        return customerRepository.detailsWithConsultations(companyId, projectId).orElseThrow(() ->
                 new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
     }
 
@@ -131,7 +147,7 @@ public class CustomerQueryService {
 
     @Transactional
     public void archiveCustomer(long companyId, long projectId, CustomerItem form, long taskRevision, long siteRevision) {
-        var current = requireDetail(companyId, projectId);
+        var current = requireProject(companyId, projectId);
         if (!java.util.Objects.equals(current.getProjectVersion(), form.getProjectVersion()))
             throw new org.springframework.dao.OptimisticLockingFailureException("현장 정보가 변경되었습니다.");
         current.setCustomerVersion(form.getCustomerVersion());

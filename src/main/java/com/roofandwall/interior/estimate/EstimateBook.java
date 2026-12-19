@@ -182,7 +182,7 @@ public class EstimateBook {
     @Transactional
     public void record(long company, long staff, long projectId, long id, long version,
                        String action, String channel, String note, String issuer) {
-        var project = customers.requireDetail(company,projectId);
+        var project = customers.requireProject(company,projectId);
         // 현장과 고객을 먼저 잠그고, 확정에 사용하는 고객 정보도 다시 조회한다.
         jdbc.sql("""
                 SELECT id FROM interior_cms.customers WHERE company_id=:company AND id=:customer
@@ -192,7 +192,7 @@ public class EstimateBook {
         jdbc.sql("""
                 SELECT id FROM interior_cms.construction_projects WHERE company_id=:company AND id=:id FOR UPDATE
                 """).param("company",company).param("id",projectId).query(Long.class).single();
-        project = customers.requireDetail(company,projectId);
+        project = customers.requireProject(company,projectId);
         var doc = document(company,project,id);
         boolean confirming = action.equals("CONFIRMED");
         boolean allowed = switch (doc.header.status) {

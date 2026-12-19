@@ -14,14 +14,33 @@
       </div>
     </header>
     <div class="notice" th:if="${message}" role="status" th:text="${message}"></div>
-    <section class="panel">
+    <div class="panel worker-search" role="search" aria-label="작업자 찾기" hidden>
+      <label class="field">작업자 검색
+        <input id="worker-search" type="search" placeholder="이름, 업체, 공종, 연락처" autocomplete="off">
+      </label>
+      <label class="field">구분
+        <select id="worker-kind">
+          <option value="">전체 인력</option>
+          <option value="active">협력 · 배정 가능</option>
+          <option value="inactive">협력 · 배정 중지</option>
+          <option value="staff">사내 직원</option>
+        </select>
+      </label>
+      <button id="reset-workers" class="button" type="button">초기화</button>
+      <span class="sr-only" id="worker-count" role="status"></span>
+    </div>
+    <div class="panel empty-state" id="worker-empty" hidden>
+      <h2>조건에 맞는 작업자가 없습니다.</h2>
+      <p>검색어나 인력 구분을 변경해 보세요.</p>
+    </div>
+    <section class="panel worker-group">
       <div class="panel-heading"><h2>협력 작업자</h2><span class="badge" th:text="|${partners.size()}명|"></span></div>
       <div class="empty-state" th:if="${partners.isEmpty()}">
         <h3>등록한 협력 작업자가 없습니다.</h3>
         <p>업체나 개인 작업자를 등록하면 공정별로 배정하고 작업 일정을 확인할 수 있습니다.</p>
         <a class="button compact" th:href="@{/workers/new}">협력 작업자 등록</a>
       </div>
-      <div th:each="person : ${partners}" class="ops-person">
+      <div th:each="person : ${partners}" class="ops-person" th:attr="data-kind=${person.active?'active':'inactive'}">
         <div><small th:text="|${person.companyName} · ${person.trade}|"></small>
           <strong th:text="${person.name}"></strong>
           <span class="badge" th:unless="${person.active}">배정 중지</span>
@@ -33,9 +52,9 @@
         </div>
       </div>
     </section>
-    <section class="panel">
+    <section class="panel worker-group">
       <div class="panel-heading"><h2>직원</h2><span class="badge" th:text="|${employees.size()}명|"></span></div>
-      <div th:each="employee : ${employees}" class="ops-person">
+      <div th:each="employee : ${employees}" class="ops-person" data-kind="staff">
         <strong th:text="${employee.name}"></strong>
         <span class="work-meta">사내 직원</span>
         <a class="text-link" th:href="@{/schedule(worker=${'S'+employee.id})}">작업 일정 →</a>
@@ -43,4 +62,46 @@
     </section>
   </main>
 </div>
+<script>
+(() => {
+  const search = document.getElementById('worker-search');
+  const kind = document.getElementById('worker-kind');
+  const normalize = text => text.toLowerCase().replace(/[\s()·-]/g, '');
+  const groups = [...document.querySelectorAll('.worker-group')].map(section => ({
+    section,
+    count: section.querySelector('.panel-heading .badge'),
+    people: [...section.querySelectorAll('.ops-person')].map(row => ({
+      row, key: normalize(row.children[0].textContent + row.children[1].textContent)
+    }))
+  }));
+  function filterWorkers() {
+    const term = normalize(search.value);
+    const filtering = term || kind.value;
+    let total = 0;
+    for (const {section, count, people} of groups) {
+      let found = 0;
+      for (const {row, key} of people) {
+        row.hidden = (kind.value !== '' && kind.value !== row.dataset.kind) || !key.includes(term);
+        if (!row.hidden) found++;
+      }
+      section.hidden = !!filtering && !found;
+      count.textContent = filtering ? found + ' / ' + people.length + '명' : found + '명';
+      total += found;
+    }
+    document.getElementById('worker-count').textContent = '검색 결과 ' + total + '명';
+    document.getElementById('worker-empty').hidden = !filtering || total > 0;
+  }
+  document.querySelector('.worker-search').hidden = false;
+  search.addEventListener('input', filterWorkers);
+  kind.addEventListener('change', filterWorkers);
+  document.getElementById('reset-workers').addEventListener('click', () => {
+    search.value = '';
+    kind.value = '';
+    filterWorkers();
+    search.focus();
+  });
+  window.addEventListener('pageshow', filterWorkers);
+  filterWorkers();
+})();
+</script>
 </body></html>

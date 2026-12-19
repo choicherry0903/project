@@ -53,6 +53,28 @@ class InquiryIntegrationTest {
     }
 
     @Test
+    void filteredResultsKeepTheTotalAndLimitEachPage() throws Exception {
+        jdbc.update("INSERT INTO interior_cms.customers(id,company_id,name,phone,archived) VALUES(1,1,'김상담','01000000000',false)");
+        for (int i = 1; i <= 31; i++) {
+            jdbc.update("""
+                    INSERT INTO interior_cms.quick_inquiries(company_id, customer_id, author_id, memo, request_key)
+                    VALUES (1,1,1,?,?)
+                    """, "현장 메모 " + i + "번", UUID.randomUUID().toString());
+        }
+        var first = mvc.perform(get("/inquiries").param("q", "메모").with(TestStaff.signedIn()))
+                .andExpect(status().isOk()).andExpect(model().attribute("entries", hasSize(30)))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(first).contains("31건", "현장 메모 31번", "1 / 2 페이지").doesNotContain("현장 메모 1번");
+        var second = mvc.perform(get("/inquiries?page=2&state=open").param("q", "메모")
+                        .header("X-Cms-Fragment", "main").with(TestStaff.signedIn()))
+                .andExpect(status().isOk()).andExpect(model().attribute("entries", hasSize(1)))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(second).contains("현장 메모 1번", "2 / 2 페이지", "state=open")
+                .doesNotContain("<html", "현장 메모 31번");
+        mvc.perform(get("/inquiries?page=0").with(TestStaff.signedIn())).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void nameAndPhoneOnlyCreateOneCustomerNoPlaceholderProjectAndAnAccessibleInquiry() throws Exception {
         String start = mvc.perform(get("/inquiries/new").with(TestStaff.signedIn()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);

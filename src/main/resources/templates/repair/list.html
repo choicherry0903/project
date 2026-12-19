@@ -15,8 +15,8 @@
     <section class="panel">
       <div class="panel-heading">
         <div class="repair-actions">
-          <a class="button compact" th:classappend="${!open ? 'primary' : ''}" th:href="${base}" th:text="|전체 ${total}건|"></a>
-          <a class="button compact" th:classappend="${open ? 'primary' : ''}" th:href="|${base}?open=true|" th:text="|미종결 ${pending}건|"></a>
+          <a class="button compact" data-async th:classappend="${!open ? 'primary' : ''}" th:attr="aria-current=${!open?'page':null}" th:href="${base}" th:text="|전체 ${total}건|"></a>
+          <a class="button compact" data-async th:classappend="${open ? 'primary' : ''}" th:attr="aria-current=${open?'page':null}" th:href="|${base}?open=true|" th:text="|미종결 ${pending}건|"></a>
         </div>
         <span th:classappend="${late > 0 ? 'repair-red' : ''}" th:text="|기한 초과 ${late}건|"></span>
       </div>

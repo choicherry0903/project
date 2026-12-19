@@ -95,6 +95,57 @@ class CustomerListIntegrationTest {
     }
 
     @Test
+    void pagesSearchResultsAndOpensThePageContainingADirectProjectLink() throws Exception {
+        for (int i = 1; i <= 31; i++) {
+            insertFixture(i, 1, false, "검색 현장 " + i, "고객 " + i, "서울", null, "ESTIMATING");
+        }
+        jdbc.update("""
+                INSERT INTO interior_cms.construction_projects(id,company_id,customer_id,name,address,status)
+                VALUES (32,1,31,'검색 현장 32','서울','ESTIMATING')
+                """);
+        insertFixture(33, 1, true, "보관", "보관 고객", "서울", null, "ESTIMATING");
+        insertFixture(34, 2, false, "타사", "타사 고객", "서울", null, "ESTIMATING");
+        insertFixture(35, 1, false, "상담", "상담 고객", "서울", null, "CONSULTATION");
+        String first = mvc.perform(get("/customers").param("q", "서울").param("status", "ESTIMATING")
+                        .header("X-Cms-Fragment", "main").with(TestStaff.signedIn()))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("result", hasSize(30)))
+                .andExpect(model().attribute("page", 1))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(first).contains("id=\"main\"", "고객 31명", "현장 32건", "page=2", "다음 →")
+                .doesNotContain("<html", "class=\"sidebar\"", "타사 고객", "보관 고객", "상담 고객", "data-project=\"1\"");
+
+        mvc.perform(get("/customers").param("q", "서울").param("status", "ESTIMATING")
+                        .param("view", "table").param("page", "999").with(TestStaff.signedIn()))
+                .andExpect(status().isOk()).andExpect(model().attribute("page", 2))
+                .andExpect(model().attribute("result", hasSize(2)))
+                .andExpect(content().string(containsString("view=table")));
+        mvc.perform(get("/customers?projectId=1").with(TestStaff.signedIn()))
+                .andExpect(status().isOk()).andExpect(model().attribute("page", 2))
+                .andExpect(content().string(containsString("aria-current=\"true\"")));
+    }
+
+    @Test
+    void selectingOneProjectRendersOnlyItsAuthorizedPanel() throws Exception {
+        insertFixture(101, 1, false, "마포 아파트", "김상담", "서울", null, "ESTIMATING");
+        insertFixture(102, 1, false, "다른 현장", "최상담", "서울", null, "ESTIMATING");
+        insertFixture(103, 2, false, "타사", "이상담", "서울", null, "ESTIMATING");
+        insertFixture(104, 1, true, "보관", "박상담", "서울", null, "ESTIMATING");
+        String html = mvc.perform(get("/customers?projectId=101&status=ESTIMATING&page=2")
+                        .header("X-Cms-Fragment", "project-selection").with(TestStaff.signedIn()))
+                .andExpect(status().isOk()).andExpect(model().attributeDoesNotExist("result", "groups"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("id=\"project-selection\"", "마포 아파트", "현장 상담 및 단계 이력",
+                        "status=ESTIMATING", "page=2")
+                .doesNotContain("<html", "id=\"main\"", "directory-group", "최상담", "이상담", "박상담");
+        for (long id : new long[]{103, 104, 999}) {
+            mvc.perform(get("/customers").param("projectId", Long.toString(id))
+                            .header("X-Cms-Fragment", "project-selection").with(TestStaff.signedIn()))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
     void excludesOtherCompaniesAndArchivedCustomers() throws Exception {
         insertFixture(1, 2, false, "다른 업체 현장", "다른 업체 고객", "서울", null, "CONSULTATION");
         insertFixture(2, 1, true, "보관 현장", "보관 고객", "서울", null, "CONSULTATION");

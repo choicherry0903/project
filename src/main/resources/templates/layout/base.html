@@ -18,44 +18,10 @@
 </th:block>
 <head th:fragment="head(title)">
   <th:block th:replace="~{layout/base :: base(${title})}"></th:block>
-  <link rel="stylesheet" th:href="@{/css/customers.css}">
-  <link rel="stylesheet" th:href="@{/css/history.css}">
-  <link rel="stylesheet" th:href="@{/css/work.css}">
-  <link rel="stylesheet" th:href="@{/css/assignment.css}">
-  <link rel="stylesheet" th:href="@{/css/tasks.css}">
-  <link rel="stylesheet" th:href="@{/css/inquiry.css}">
-  <link rel="stylesheet" th:href="@{/css/site.css}">
-  <th:block th:if="${careReady}">
-    <link rel="stylesheet" th:href="@{/css/care.css}">
-    <link rel="stylesheet" th:href="@{/css/completion.css}">
-    <link rel="stylesheet" th:href="@{/css/repair.css}">
-    <link rel="stylesheet" th:if="${financeReady}" th:href="@{/css/repair-finance.css}">
-    <link rel="stylesheet" th:href="@{/css/briefing.css}">
-    <link rel="stylesheet" th:href="@{/css/draft.css}">
-    <th:block th:if="${financeAdmin}">
-      <link rel="stylesheet" th:href="@{/css/analytics.css}">
-      <link rel="stylesheet" th:href="@{/css/performance.css}">
-      <link rel="stylesheet" th:href="@{/css/analysis-operations.css}">
-    </th:block>
-  </th:block>
-  <link rel="stylesheet" th:href="@{/css/photo.css}">
-  <link rel="stylesheet" th:href="@{/css/measurement.css}">
-  <link rel="stylesheet" th:href="@{/css/estimate.css}">
-  <link rel="stylesheet" th:href="@{/css/estimate-form.css}">
-  <link rel="stylesheet" th:href="@{/css/contract.css}">
-  <link rel="stylesheet" th:href="@{/css/payment.css}">
-  <link rel="stylesheet" th:href="@{/css/collections.css}">
-  <th:block th:if="${operationsReady}">
-    <link rel="stylesheet" th:href="@{/css/operations.css}">
-    <link rel="stylesheet" th:href="@{/css/schedule.css}">
-    <link rel="stylesheet" th:href="@{/css/order.css}">
-    <link rel="stylesheet" th:href="@{/css/work-log.css}">
-  </th:block>
-  <th:block th:if="${financeReady}">
-    <link rel="stylesheet" th:href="@{/css/costs.css}">
-    <link rel="stylesheet" th:href="@{/css/expense.css}">
-    <link rel="stylesheet" th:href="@{/css/report.css}">
-  </th:block>
+  <link rel="stylesheet"
+        th:each="sheet : ${@pageStyles.forTemplate(#execInfo.processedTemplateName, operationsReady == true, careReady == true, financeReady == true, financeAdmin == true)}"
+        th:href="@{/css/{name}.css(name=${sheet})}">
+  <script defer th:src="@{/js/navigation.js}"></script>
 </head>
 <body>
 <aside class="sidebar" th:fragment="sidebar(active)">
@@ -77,6 +43,13 @@
     <form th:action="@{/logout}" method="post"><button class="button compact" type="submit">로그아웃</button></form>
   </div>
 </aside>
+<div th:fragment="rowSearch(row, label, flag, option)" class="row-search" role="search" hidden
+     th:attr="data-search-rows=${row},data-flag=${flag},aria-label=${label}">
+  <input type="search" th:placeholder="${label}" th:attr="aria-label=${label}">
+  <label><input type="checkbox"> <span th:text="${option}"></span></label>
+  <button type="button" class="button compact">초기화</button>
+  <span class="help" role="status"></span>
+</div>
 <div class="notice" th:fragment="notice"><strong>화면 준비 중</strong><span>입력 항목과 화면 구성을 확인할 수 있습니다. 조회·저장·AI 정리 기능은 아직 제공하지 않습니다.</span></div>
 </body>
 </html>

@@ -9,13 +9,13 @@
       <div><p class="eyebrow">경영 현황 · 업체 전체</p><h1>지급 관리</h1></div>
       <a class="button" th:href="@{/finance}">경영 현황</a>
     </header>
-    <form class="panel filter-bar" th:action="@{/finance/settlements}" method="get">
-      <label class="field search-field">지급처 또는 현장<input type="search" name="q" th:value="${q}" placeholder="작업자, 업체 또는 현장명"></label>
-      <label class="field">대상<select name="late">
+    <form class="panel filter-bar" th:action="@{/finance/settlements}" method="get" data-async>
+      <label class="field search-field">지급처 또는 현장<input data-auto-submit id="settlement-search" type="search" name="q" th:value="${q}" placeholder="작업자, 업체 또는 현장명"></label>
+      <label class="field">대상<select data-auto-submit name="late">
         <option value="false">전체 미지급</option><option value="true" th:selected="${late}">기한 초과</option>
       </select></label>
       <button class="button primary" type="submit">조회</button>
-      <a class="button" th:href="@{/finance/settlements}">초기화</a>
+      <a class="button" data-async data-focus="settlement-search" th:href="@{/finance/settlements}">초기화</a>
     </form>
     <div class="cost-stats">
       <div><span>지급처</span><strong th:text="|${balances.size()}곳|"></strong></div>

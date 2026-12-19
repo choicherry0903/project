@@ -21,6 +21,7 @@ import com.roofandwall.interior.customer.service.CustomerRegistrationValidator;
 import java.util.UUID;
 import java.util.List;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.dao.OptimisticLockingFailureException;
 
@@ -59,9 +60,16 @@ public class CustomerController {
     @GetMapping("/customers")
     public String list(Model model, @AuthenticationPrincipal StaffPrincipal staff,
                        @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "") String status,
-                       @RequestParam(required = false) Long projectId, @RequestParam(defaultValue = "") String view) {
-        workspace.list(model, staff.getCompanyId(), q.strip(), status, projectId, "table".equals(view));
-        return "customer/customer-list";
+                       @RequestParam(required = false) Long projectId, @RequestParam(defaultValue = "") String view,
+                       @RequestParam(defaultValue = "1") int page,
+                       @RequestHeader(value = "X-Cms-Fragment", defaultValue = "") String fragment) {
+        boolean table = "table".equals(view);
+        if ("project-selection".equals(fragment) && !table && projectId != null) {
+            workspace.selection(model, staff.getCompanyId(), q.strip(), status, projectId, Math.max(1, page));
+            return "customer/customer-list :: #project-selection";
+        }
+        workspace.list(model, staff.getCompanyId(), q.strip(), status, projectId, table, page);
+        return "main".equals(fragment) ? "customer/customer-list :: #main" : "customer/customer-list";
     }
 
     private CustomerItem newRegistrationForm() {
@@ -148,7 +156,7 @@ public class CustomerController {
     @GetMapping("/customers/{projectId}/projects/new")
     public String newProject(@PathVariable long projectId, @AuthenticationPrincipal StaffPrincipal staff, Model model) {
         work.prepare(model, staff.getCompanyId());
-        model.addAttribute("sourceProject", customerQueryService.requireDetail(staff.getCompanyId(), projectId));
+        model.addAttribute("sourceProject", customerQueryService.requireProject(staff.getCompanyId(), projectId));
         model.addAttribute("canAddProject", projectRegistration.canAddProject());
         model.addAttribute("form", newRegistrationForm());
         return "customer/project-registration";
@@ -158,7 +166,7 @@ public class CustomerController {
     public String addProject(@PathVariable long projectId, @AuthenticationPrincipal StaffPrincipal staff,
                              @ModelAttribute("form") CustomerItem form, BindingResult errors,
                              @RequestParam(defaultValue = "false") boolean prepare, Model model) {
-        var source = customerQueryService.requireDetail(staff.getCompanyId(), projectId);
+        var source = customerQueryService.requireProject(staff.getCompanyId(), projectId);
         work.prepare(model, staff.getCompanyId());
         form.setSalesId(null);
         model.addAttribute("sourceProject", source);
@@ -228,7 +236,7 @@ public class CustomerController {
 
     @GetMapping("/customers/{projectId}/delete")
     public String deleteForm(@PathVariable long projectId, @AuthenticationPrincipal StaffPrincipal staff, Model model) {
-        var form = customerQueryService.requireDetail(staff.getCompanyId(), projectId);
+        var form = customerQueryService.requireProject(staff.getCompanyId(), projectId);
         model.addAttribute("form", form);
         model.addAttribute("linkedSites", customerQueryService.projectNames(staff.getCompanyId(), form.getCustomerId()));
         model.addAttribute("impact", customerQueryService.archiveImpact(staff.getCompanyId(), form.getCustomerId()));
@@ -242,7 +250,7 @@ public class CustomerController {
                          @RequestParam(defaultValue = "0") long taskRevision,
                          @RequestParam(defaultValue = "0") long siteRevision,
                          @RequestParam(defaultValue = "false") boolean confirmed, Model model) {
-        var current = customerQueryService.requireDetail(staff.getCompanyId(), projectId);
+        var current = customerQueryService.requireProject(staff.getCompanyId(), projectId);
         model.addAttribute("projectId", projectId);
         form.setCustomerName(current.getCustomerName());
         form.setProjectName(current.getProjectName());

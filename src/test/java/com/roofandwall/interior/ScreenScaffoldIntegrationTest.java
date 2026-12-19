@@ -65,7 +65,7 @@ class ScreenScaffoldIntegrationTest {
         assertThat(navigation).containsSubsequence("href=\"/alerts\"", "href=\"/schedule\"", "href=\"/workers\"");
         assertThat(navigation.split("<a ", -1)).hasSize(9);
         assertThat(navigation.split("aria-current=\"page\"", -1)).hasSize(2);
-        assertThat(html).doesNotContain("th:replace", "<script");
+        assertThat(html).contains("src=\"/js/navigation.js\"").doesNotContain("th:replace", "<script>");
     }
 
     @ParameterizedTest

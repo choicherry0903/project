@@ -78,7 +78,7 @@ public class ContractService {
                 WHERE company_id = :company AND id = :project AND customer_id = :customer FOR UPDATE
                 """).param("company", company).param("project", project).param("customer", customer)
                 .query(Long.class).optional().orElseThrow(ContractService::conflict);
-        return customers.requireDetail(company, project);
+        return customers.requireProject(company, project);
     }
 
     @Transactional

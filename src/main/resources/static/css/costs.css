@@ -1,5 +1,3 @@
-.site-tabs.with-finance { grid-template-columns:repeat(10,minmax(0,1fr)); }
-.site-tabs.with-finance a { padding:10px 1px; font-size:13px; }
 .costs { min-width:0; overflow-wrap:anywhere; }
 .costs .page-header,.costs .panel-heading,.cost-links,.cost-menu,.cost-payments,.costs details form { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
 .cost-stats { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); margin:0 0 24px; background:white; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
@@ -37,7 +35,6 @@
 a.cost-account:hover { background:#f1f8f4; }
 .cost-account span { font-size:13px; }
 @media(max-width:1180px) {
-  .site-tabs.with-finance { grid-template-columns:repeat(5,minmax(0,1fr)); }
   .cost-stats strong { font-size:18px; }
   .cost-stats div { padding:14px; }
 }
@@ -55,9 +52,6 @@ a.cost-account:hover { background:#f1f8f4; }
   .costs details input { font-size:16px; }
 }
 @media(max-width:600px) {
-  .site-tabs.with-finance { grid-template-columns:repeat(3,minmax(0,1fr)); }
-  .site-tabs.with-finance a { font-size:12px; padding:7px 0; }
-  .site-tabs.with-finance a:last-child { grid-column:1/-1; border-top:1px solid var(--line); color:var(--accent); }
   .cost-stats span { font-size:12px; }
   .costs .button.compact { padding:8px 10px; }
 }

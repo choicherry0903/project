@@ -69,6 +69,23 @@ class TaskIntegrationTest {
     }
 
     @Test
+    void togglingFromProjectOnlyRefreshesTasksAndRejectsStaleVersions() throws Exception {
+        mvc.perform(create(UUID.randomUUID().toString(), "2")).andExpect(redirectedUrl(DETAIL));
+        var task = tasks.forProject(1, 501).getFirst();
+        String path = "/tasks/" + task.id() + "/toggle";
+        mvc.perform(post(path).with(TestStaff.signedIn()).header("X-Cms-Fragment", "task-results")
+                        .param("version", "0")).andExpect(status().isForbidden());
+        var fragment = mvc.perform(toggle(path, "0").header("X-Cms-Fragment", "task-results"))
+                .andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(fragment).contains("id=\"task-results\"", "재개", "is-complete", "_csrf", "name=\"version\"")
+                .doesNotContain("<html", "타사 고객");
+        mvc.perform(toggle(path, "0").header("X-Cms-Fragment", "task-results"))
+                .andExpect(content().string(containsString("task-conflict")));
+        assertThat(tasks.forProject(1, 501).getFirst().completed()).isTrue();
+    }
+
+    @Test
     void addsEditsCompletesAndReopensUsingVersionAndKoreaTime() throws Exception {
         mvc.perform(get(ADD).with(TestStaff.signedIn())).andExpect(status().isOk())
                 .andExpect(content().string(containsString("업무 등록")))

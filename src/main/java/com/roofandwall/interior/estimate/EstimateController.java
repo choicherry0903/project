@@ -34,7 +34,7 @@ public class EstimateController {
 
     @ModelAttribute(value="project", binding=false)
     public CustomerItem project(@PathVariable long projectId, @AuthenticationPrincipal StaffPrincipal staff) {
-        return customers.requireDetail(staff.getCompanyId(),projectId);
+        return customers.requireProject(staff.getCompanyId(),projectId);
     }
 
     @GetMapping

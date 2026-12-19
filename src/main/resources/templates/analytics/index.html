@@ -20,9 +20,9 @@
         <a href="#staff-results">직원별 실적</a>
         <a href="#quality">하자 분석</a>
       </nav>
-      <form method="get" th:action="@{/finance/analytics}">
-        <a class="text-link" th:unless="${period.equals(current)}" th:href="@{/finance/analytics}">이번 달</a>
-        <input type="month" aria-label="분석 기준 월" name="month" min="0002-01" max="9999-12" th:value="${period}" required>
+      <form method="get" data-async th:action="@{/finance/analytics}">
+        <a class="text-link" data-async th:unless="${period.equals(current)}" th:href="@{/finance/analytics}">이번 달</a>
+        <input data-auto-submit type="month" aria-label="분석 기준 월" name="month" min="0002-01" max="9999-12" th:value="${period}" required>
         <button class="button primary compact" type="submit">조회</button>
       </form>
     </div>

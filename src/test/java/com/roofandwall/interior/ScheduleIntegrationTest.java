@@ -106,6 +106,53 @@ class ScheduleIntegrationTest {
     }
 
     @Test
+    void partialPeriodKeepsTheWholeCrewAndOmitsFiltersAndUnrelatedSchedules() throws Exception {
+        long id = register();
+        mvc.perform(form(OTHER+"/new",START,END,"PLANNED").param("requestKey",key()))
+                .andExpect(status().is3xxRedirection());
+        for (String worker : new String[]{"P1", "S1"}) {
+            var html = mvc.perform(get("/schedule?date=2026-03-31&view=week").param("worker",worker)
+                            .header("X-Cms-Fragment","schedule-grid").with(TestStaff.signedIn()))
+                    .andExpect(status().isOk()).andExpect(model().attribute("count",1))
+                    .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            assertThat(html).contains("id=\"schedule-grid\"", "data-date=\"2026-03-31\"", "data-view=\"week\"",
+                            "worker="+worker, "현장 직원", "협력 팀장 (팀장)", "08:00–24:00", "00:00–24:00")
+                    .doesNotContain("<html", "sched-options", "둔촌", "타사 현장");
+            assertThat(html.split("#schedule-"+id+"\"", -1)).hasSize(3);
+        }
+        mvc.perform(get("/schedule?date=2026-03-31&projectId=602").header("X-Cms-Fragment","schedule-grid")
+                        .with(TestStaff.signedIn()))
+                .andExpect(status().isOk()).andExpect(model().attribute("count",1))
+                .andExpect(content().string(containsString("인력 미배정")));
+        mvc.perform(get("/schedule?date=2026-03-31").header("X-Cms-Fragment","schedule-grid").with(TestStaff.signedIn()))
+                .andExpect(status().isOk()).andExpect(model().attribute("count",2));
+    }
+
+    @Test
+    void filterFragmentDoesNotExposeAnotherCompanyAndChecksStaleSelections() throws Exception {
+        var html = mvc.perform(get("/schedule?date=2026-03-30&projectId=601&worker=P1")
+                        .header("X-Cms-Fragment","main").with(TestStaff.signedIn()))
+                .andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(html).contains("id=\"main\"", "sched-options", "목동 · 고객 A", "협력 팀장",
+                        BASE+"/new?date=2026-03-30", "data-async=\"schedule-grid\"")
+                .doesNotContain("<html", "타사 직원", "타사 현장", "타사 작업자", "보관 현장");
+        for (var query : new String[]{"projectId=603", "projectId=604", "worker=P2", "worker=S3", "worker=oops"}) {
+            mvc.perform(get("/schedule?"+query).header("X-Cms-Fragment","schedule-grid").with(TestStaff.signedIn()))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
+    void workerSearchUsesOnlyTheCompanyRosterAndPreservesScheduleLinks() throws Exception {
+        String workers = mvc.perform(get("/workers").with(TestStaff.signedIn())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(workers).contains("id=\"worker-search\"", "id=\"worker-kind\"", "id=\"reset-workers\"",
+                        "협력 팀장", "worker=P1", "worker=S1", "현장 직원")
+                .doesNotContain("타사 작업자", "타사 직원", "퇴사자");
+    }
+
+    @Test
     void allowsAnUnassignedSiteBeforeContractAndKeepsTheFirstRequest() throws Exception {
         mvc.perform(get("/schedule").with(TestStaff.signedIn())).andExpect(status().isOk())
                 .andExpect(content().string(containsString("모든 현장")))

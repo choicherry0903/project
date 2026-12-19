@@ -5,64 +5,68 @@
 <a class="skip-link" href="#main">본문으로 이동</a>
 <div class="app-shell">
   <aside th:replace="~{layout/base :: sidebar('schedule')}"></aside>
-  <main id="main" class="main-content sched">
+  <main id="main" th:fragment="main" class="main-content sched">
     <header class="page-header">
       <div><p class="eyebrow">현장 운영</p><h1>공사 일정</h1></div>
       <div class="form-actions">
         <a class="button" th:href="@{/workers}">작업자 관리</a>
-        <a class="button primary" th:if="${projectId != null}" th:href="@{/customers/{p}/schedules/new(p=${projectId},date=${date})}">＋ 일정 등록</a>
+        <a id="schedule-add" class="button primary" th:if="${projectId != null}" th:href="@{/customers/{p}/schedules/new(p=${projectId},date=${date})}">＋ 일정 등록</a>
         <a class="button primary" th:if="${projectId == null}" href="#projectId">등록할 현장 선택</a>
       </div>
     </header>
     <details class="panel sched-options" open>
-    <summary>날짜 · 현장 · 작업자 선택<span th:if="${projectId!=null or !worker.isEmpty()}" class="badge">조건 적용 중</span></summary>
-    <form class="panel-body sched-filter" method="get" th:action="@{/schedule}">
+    <summary>날짜 · 현장 · 작업자 선택<span th:if="${projectId!=null or !worker.isEmpty()}" class="badge" id="schedule-applied">조건 적용 중</span></summary>
+    <form class="panel-body sched-filter" method="get" th:action="@{/schedule}" data-async="main" aria-label="일정 검색">
       <input type="hidden" name="view" th:value="${view}">
-      <label class="field">기준일<input type="date" name="date" th:value="${date.toString()}" required></label>
+      <label class="field">기준일<input type="date" name="date" min="0001-01-01" max="9999-12-31" th:value="${date.toString()}" required></label>
       <label class="field">현장
-        <select id="projectId" name="projectId">
+        <select id="projectId" name="projectId" data-auto-submit>
           <option value="">모든 현장</option>
           <option th:each="p : ${projects}" th:value="${p.id}" th:selected="${p.id == projectId}" th:text="|${p.projectName} · ${p.customerName}|"></option>
         </select>
       </label>
       <label class="field">작업자
-        <select name="worker"><option value="">모든 작업자</option>
+        <select id="schedule-worker" name="worker" data-auto-submit><option value="">모든 작업자</option>
           <option th:each="w : ${people}" th:value="${w.code()}" th:selected="${w.code() == worker}" th:text="${w.label()}"></option>
         </select>
       </label>
       <button class="button primary" type="submit">조회</button>
-      <a class="text-link" th:href="@{/schedule}">초기화</a>
+      <a class="text-link" th:href="@{/schedule}" data-async="main">초기화</a>
     </form>
     </details>
-    <script>
-      const filters = document.querySelector('.sched-options');
-      if (window.matchMedia('(max-width: 760px)').matches) filters.open = false;
-      document.querySelector('a[href="#projectId"]')?.addEventListener('click', () => {
-        filters.open = true;
-        document.getElementById('projectId').focus();
-      });
-    </script>
-    <section class="panel">
+    <section class="panel sched-calendar" id="schedule-grid" th:fragment="grid"
+             th:attr="data-date=${date},data-view=${view},data-project=${projectId},data-worker=${worker}"
+             aria-labelledby="schedule-heading">
       <div class="panel-heading">
-        <div class="sched-tabs">
-          <a aria-label="이전 기간" th:href="@{/schedule(date=${prev},view=${view},projectId=${projectId},worker=${worker})}">‹</a>
-          <h2 th:text="${heading}"></h2>
-          <a aria-label="다음 기간" th:href="@{/schedule(date=${next},view=${view},projectId=${projectId},worker=${worker})}">›</a>
+        <div class="sched-tabs sched-period">
+          <a aria-label="이전 기간" id="schedule-prev" data-async="schedule-grid" th:if="${prev.year >= 1}"
+             th:href="@{/schedule(date=${prev},view=${view},projectId=${projectId},worker=${worker})}">‹</a>
+          <h2 id="schedule-heading" tabindex="-1" th:text="${heading}"></h2>
+          <a aria-label="다음 기간" id="schedule-next" data-async="schedule-grid" th:if="${next.year <= 9999}"
+             th:href="@{/schedule(date=${next},view=${view},projectId=${projectId},worker=${worker})}">›</a>
         </div>
         <div class="sched-tabs">
-          <span class="help" th:text="|총 ${count}건|"></span>
-          <a th:href="@{/schedule(date=${today},view=${view},projectId=${projectId},worker=${worker})}">오늘</a>
-          <a th:each="mode : ${ {'month','week','day'} }" th:classappend="${mode == view ? 'selected' : ''}"
+          <span class="help" th:text="|총 ${count}건|" aria-live="polite"></span>
+          <a id="schedule-today" data-async="schedule-grid" th:href="@{/schedule(date=${today},view=${view},projectId=${projectId},worker=${worker})}">오늘</a>
+          <a data-async="schedule-grid" th:each="mode : ${ {'month','week','day'} }" th:classappend="${mode == view ? 'selected' : ''}"
+             th:id="|schedule-${mode}|" th:attr="aria-current=${mode==view?'true':null}"
              th:href="@{/schedule(date=${date},view=${mode},projectId=${projectId},worker=${worker})}"
              th:text="${mode == 'month' ? '월' : (mode == 'week' ? '주' : '일')}"></a>
         </div>
       </div>
+      <label class="sched-vacancies" th:if="${view=='month'}">
+        <input type="checkbox">일정 없는 날짜도 보기
+      </label>
       <div class="sched-grid" th:classappend="${view}">
         <section th:each="day, index : ${days}" class="sched-day"
                  th:classappend="|${day.date() == today ? 'today' : ''} ${day.entries().isEmpty() ? 'vacant' : ''}|"
                  th:style="${index.first and view == 'month'} ? |grid-column-start:${firstColumn}| : null">
           <div class="sched-date">
-            <a th:href="@{/schedule(date=${day.date()},view='day',projectId=${projectId},worker=${worker})}" th:text="${day.label()}"></a>
+            <a data-async="schedule-grid" data-scroll="schedule-grid" data-focus="schedule-heading"
+               th:href="@{/schedule(date=${day.date()},view='day',projectId=${projectId},worker=${worker})}"
+               th:attr="aria-current=${day.date()==today?'date':null},aria-label=|${day.label()} 일정 ${day.entries().size()}건 보기|"
+               th:text="${day.label()}"></a>
+            <span class="sched-entry-count" th:if="${day.entries().size()>1}" th:text="|${day.entries().size()}건|"></span>
             <a th:if="${projectId != null}" th:href="@{/customers/{p}/schedules/new(p=${projectId},date=${day.date()})}"
                th:attr="aria-label=|${day.label()} 일정 추가|">＋</a>
           </div>
@@ -78,7 +82,48 @@
       </div>
       <div class="empty-state compact-empty" th:if="${count == 0}">선택한 기간과 조건에 해당하는 일정이 없습니다.</div>
     </section>
-    <p class="help">한국 시각 기준입니다. 현장을 선택한 뒤 조회하면 날짜별로 일정을 추가할 수 있습니다.</p>
+    <p class="help">한국 시각 기준입니다. 날짜를 누르면 하루 일정을 볼 수 있고, 현장을 선택하면 날짜별로 일정을 등록할 수 있습니다.</p>
   </main>
 </div>
+<script>
+(() => {
+  function syncCalendar(initial) {
+    const grid = document.getElementById('schedule-grid');
+    const options = document.querySelector('.sched-options');
+    const form = document.querySelector('.sched-filter');
+    if (!grid || !options || !form) return;
+    if (initial && window.matchMedia('(max-width: 760px)').matches) options.open = false;
+    form.elements.date.value = grid.dataset.date;
+    form.elements.view.value = grid.dataset.view;
+    form.elements.projectId.value = grid.dataset.project || '';
+    form.elements.worker.value = grid.dataset.worker || '';
+    form.closest('.sched').classList.remove('sched-pending');
+    const add = document.getElementById('schedule-add');
+    if (add) {
+      const url = new URL(add.href);
+      url.searchParams.set('date', grid.dataset.date);
+      add.href = url;
+    }
+    const applied = document.getElementById('schedule-applied');
+    if (applied) applied.textContent = [...form.querySelectorAll('select')]
+        .filter(select => select.value).map(select => select.selectedOptions[0].textContent).join(' · ');
+  }
+  document.addEventListener('cms:updated', () => syncCalendar(false));
+  document.addEventListener('cms:failed', () => syncCalendar(false));
+  document.addEventListener('input', event => {
+    const form = event.target.closest('.sched-filter');
+    if (!form) return;
+    const grid = document.getElementById('schedule-grid');
+    form.closest('.sched').classList.toggle('sched-pending',
+        form.elements.projectId.value !== (grid.dataset.project || '') || form.elements.date.value !== grid.dataset.date);
+  });
+  document.addEventListener('click', event => {
+    if (event.target.closest('a[href="#projectId"]')) {
+      document.querySelector('.sched-options').open = true;
+      document.getElementById('projectId').focus();
+    }
+  });
+  syncCalendar(true);
+})();
+</script>
 </body></html>
