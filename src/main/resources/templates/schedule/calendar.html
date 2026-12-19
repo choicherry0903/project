@@ -87,12 +87,19 @@
 </div>
 <script>
 (() => {
-  function syncCalendar(initial) {
+  // 기간 이동은 달력만, 검색 조건 변경은 필터까지 교체한다.
+  let previousOptions;
+  let showVacancies = false;
+  function syncCalendar() {
     const grid = document.getElementById('schedule-grid');
     const options = document.querySelector('.sched-options');
     const form = document.querySelector('.sched-filter');
     if (!grid || !options || !form) return;
-    if (initial && window.matchMedia('(max-width: 760px)').matches) options.open = false;
+    if (!previousOptions) options.open = !window.matchMedia('(max-width: 760px)').matches;
+    else if (options !== previousOptions) options.open = previousOptions.open;
+    previousOptions = options;
+    const vacancies = grid.querySelector('.sched-vacancies input');
+    if (vacancies) vacancies.checked = showVacancies;
     form.elements.date.value = grid.dataset.date;
     form.elements.view.value = grid.dataset.view;
     form.elements.projectId.value = grid.dataset.project || '';
@@ -108,9 +115,13 @@
     if (applied) applied.textContent = [...form.querySelectorAll('select')]
         .filter(select => select.value).map(select => select.selectedOptions[0].textContent).join(' · ');
   }
-  document.addEventListener('cms:updated', () => syncCalendar(false));
-  document.addEventListener('cms:failed', () => syncCalendar(false));
+  document.addEventListener('cms:updated', syncCalendar);
+  document.addEventListener('cms:failed', syncCalendar);
   document.addEventListener('input', event => {
+    if (event.target.closest('.sched-vacancies')) {
+      showVacancies = event.target.checked;
+      return;
+    }
     const form = event.target.closest('.sched-filter');
     if (!form) return;
     const grid = document.getElementById('schedule-grid');
@@ -123,7 +134,7 @@
       document.getElementById('projectId').focus();
     }
   });
-  syncCalendar(true);
+  syncCalendar();
 })();
 </script>
 </body></html>
