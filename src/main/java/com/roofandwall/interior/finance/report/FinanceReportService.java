@@ -175,8 +175,9 @@ public class FinanceReportService {
 
     public Summary summary(long company, YearMonth month) {
         var projects=projectTotals(company,month);
-        Map<Long,BillingLedger.Account> contracts=projects.isEmpty() ? Map.of() : accounts.read(company);
-        List<RepairReport.Line> care=projects.isEmpty() ? List.of() : repairs.read(company,null,month);
+        if (projects.isEmpty()) return emptySummary(company, month);
+        Map<Long,BillingLedger.Account> contracts=accounts.read(company);
+        List<RepairReport.Line> care=repairs.read(company,null,month);
         var bySite=care.stream().collect(java.util.stream.Collectors.groupingBy(RepairReport.Line::project));
 
         // 검증을 통과한 계약만 같은 기준으로 집계한다. 분석 화면도 이 결과를 사용해 월별로 원장을 다시 읽지 않는다.
@@ -221,5 +222,11 @@ public class FinanceReportService {
         var current=monthly.getOrDefault(month,ContractMonth.EMPTY);
         return new Summary(month,current.original,current.changes,current.receipts,payments,incurred,due,unpaid,total,base,
                 profit,List.copyOf(sites),excluded,RepairReport.totals(care),company,Map.copyOf(monthly));
+    }
+
+    // 홈에서 같은 업체의 비보관 현장 전체를 이미 조회한 경우 추가 거래 조회가 필요 없다.
+    public static Summary emptySummary(long company, YearMonth month) {
+        return new Summary(month, ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, ZERO, ZERO,
+                List.of(), 0, RepairReport.totals(List.of()), company, Map.of());
     }
 }

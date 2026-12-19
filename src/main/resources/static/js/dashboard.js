@@ -11,6 +11,93 @@
   let saving = false;
   let dismiss;
 
+  // Measure the real form submission through the first painted task list in this tab.
+  // Never send names, credentials or browser timing data to a reporting service.
+  function loginFeedback() {
+    const label = document.getElementById('login-elapsed');
+    if (!label) return;
+    try {
+      const start = Number(sessionStorage.getItem('cms.login.start'));
+      sessionStorage.removeItem('cms.login.start');
+      const age = Date.now() - start;
+      if (!start || age < 0 || age > 120000) return;
+      const navigation = performance.getEntriesByType('navigation')[0];
+      if (navigation && navigation.type !== 'navigate') return;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const elapsed = Date.now() - start;
+        if (elapsed <= 0 || elapsed > 120000) return;
+        label.textContent = '로그인 후 업무 표시 ' + (elapsed / 1000).toFixed(2) + '초';
+        if (navigation?.redirectEnd > 0) {
+          const auth = performance.timeOrigin + navigation.redirectEnd - start;
+          if (auth > 0 && auth < elapsed) {
+            label.title = '로그인 응답까지 ' + Math.round(auth) + 'ms · 업무 화면 표시 ' +
+              Math.round(elapsed - auth) + 'ms';
+          }
+        }
+        label.hidden = false;
+      }));
+    } catch { /* Storage and timing APIs are optional. */ }
+  }
+
+  // The task list is already usable. Request all secondary panels together so
+  // collections, site status, alerts and briefing share one fresh board.
+  async function loadSummary() {
+    const placeholder = home.querySelector('.summary-loading');
+    if (!placeholder || saving) return;
+    const retry = placeholder.querySelector('[data-retry]');
+    const status = placeholder.querySelector('[role=status]');
+    const full = new URL(location.href);
+    full.searchParams.set('full', 'true');
+    placeholder.querySelector('[data-full]').href = full;
+    retry.hidden = true;
+    status.textContent = '업무 알림과 현황을 불러오고 있습니다.';
+    placeholder.setAttribute('aria-busy', 'true');
+    cancel('overview');
+    const controller = new AbortController();
+    pending.set('overview', controller);
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const headers = { 'X-Cms-Fragment': 'home-summary' };
+      if (home.dataset.overview) headers['X-Cms-Overview'] = home.dataset.overview;
+      delete home.dataset.overview;
+      const response = await fetch(location.pathname + location.search, {
+        headers,
+        cache: 'no-store', signal: controller.signal
+      });
+      if (pending.get('overview') !== controller) return;
+      if (response.redirected || [401, 403].includes(response.status)) {
+        location.assign(home.dataset.login);
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const template = document.createElement('template');
+      template.innerHTML = await response.text();
+      if (pending.get('overview') !== controller) return;
+      const alerts = template.content.getElementById('home-alerts');
+      const summary = template.content.getElementById('home-summary');
+      if (!alerts || !summary || summary.classList.contains('summary-loading')) throw new Error();
+      home.querySelector('#home-alerts').replaceWith(alerts);
+      placeholder.replaceWith(summary);
+      home.dataset.deferred = 'false';
+      summary.querySelectorAll('[data-panel]').forEach(panel => refreshed.set(panel, Date.now()));
+      syncLinks();
+      if (['#collections', '#construction', '#care', '#home-summary', '#home-finance'].includes(location.hash)) {
+        document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
+      }
+    } catch {
+      if (pending.get('overview') !== controller) return;
+      status.textContent = '업무 알림과 현황을 불러오지 못했습니다. 업무 목록은 계속 사용할 수 있습니다.';
+      retry.hidden = false;
+      home.querySelector('.alert-placeholder')?.setAttribute('hidden', '');
+    } finally {
+      clearTimeout(timer);
+      if (pending.get('overview') === controller) {
+        pending.delete('overview');
+        placeholder.removeAttribute('aria-busy');
+      }
+    }
+  }
+
   function notify(text, retry) {
     clearTimeout(dismiss);
     message.textContent = text;
@@ -185,6 +272,7 @@
     event.preventDefault();
     if (saving) return;
     saving = true;
+    cancel('overview');
     cancel('tasks');
     list().setAttribute('aria-busy', 'true');
     const button = form.querySelector('button');
@@ -206,7 +294,8 @@
         return;
       }
       if (!response.redirected || !page.querySelector('#work-list')) throw new Error();
-      for (const selector of ['#work-stats', '#work-list', '.work-side', '.brief-strip']) {
+      const overviewPending = !!home.querySelector('.summary-loading');
+      for (const selector of ['#work-stats', '#work-list', '.work-side', overviewPending ? '#home-summary' : '.brief-strip']) {
         const updated = page.querySelector(selector);
         if (updated) home.querySelector(selector)?.replaceWith(updated);
       }
@@ -221,8 +310,17 @@
       button.disabled = false;
       list().removeAttribute('aria-busy');
       showTasks(new URL(location.href));
+      if (home.querySelector('.summary-loading')) loadSummary();
     }
   });
 
+  loginFeedback();
   syncLinks();
+  home.querySelector('.home-jumps')?.addEventListener('click', event => {
+    if (event.target.closest('a') && home.querySelector('.summary-loading')) {
+      home.querySelector('.summary-loading').scrollIntoView({ block: 'start' });
+    }
+  });
+  home.querySelector('[data-retry]')?.addEventListener('click', loadSummary);
+  if (home.querySelector('.summary-loading')) loadSummary();
 })();

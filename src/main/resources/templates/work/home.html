@@ -6,45 +6,42 @@
 <div class="app-shell">
   <aside th:replace="~{layout/base :: sidebar('home')}"></aside>
   <main id="main" class="main-content work-page dashboard"
-        th:attr="data-tasks=@{/home/tasks},data-status=@{/home/panel},data-login=@{/login}">
+        th:attr="data-overview=${overviewId},data-tasks=@{/home/tasks},data-status=@{/home/panel},data-login=@{/login}">
     <header class="page-header">
-      <div><p class="eyebrow" th:text="${board.day}"></p><h1>업무 홈</h1></div>
+      <div><p class="eyebrow" th:text="${day}"></p><h1>업무 홈</h1><small class="login-elapsed" id="login-elapsed" hidden></small></div>
       <div class="form-actions">
         <a class="button" th:href="@{/customers/regform}">고객 등록</a>
         <a class="button primary" th:href="@{/inquiries/new}">＋ 빠른 상담</a>
       </div>
     </header>
-    <th:block th:if="${digest!=null}">
-      <section th:replace="~{briefing/home :: digest(${digest})}"></section>
-    </th:block>
+    <nav class="home-jumps" aria-label="현황 바로가기"
+         th:if="${briefingReady or billingReady or operationsReady or careReady or financeReady}">
+      <a th:if="${briefingReady}" href="#home-summary">브리핑</a>
+      <a th:if="${billingReady}" href="#collections">수금</a>
+      <a th:if="${operationsReady}" href="#construction">시공</a>
+      <a th:if="${careReady}" href="#care">준공·A/S</a>
+      <a th:if="${financeReady}" href="#home-finance">경영</a>
+    </nav>
     <div th:replace="~{work/tasks :: stats}"></div>
-    <th:block th:if="${billingReady}">
-      <section th:replace="~{work/collections :: summary(${board.collections})}"></section>
-    </th:block>
-    <th:block th:if="${operationsReady}">
-      <section th:replace="~{work/status :: summary(${board.operations},${fieldFilter},'field')}"></section>
-    </th:block>
-    <th:block th:if="${careReady}">
-      <section th:replace="~{work/status :: summary(${board.care},${careFilter},'care')}"></section>
-    </th:block>
-    <th:block th:if="${financeReady and financeSummary != null}">
-      <section th:replace="~{report/home :: summary(${financeSummary})}"></section>
-    </th:block>
     <div class="work-columns">
       <section th:replace="~{work/tasks :: list}"></section>
-      <section class="panel work-side" aria-labelledby="alert-title">
+      <th:block th:if="${deferred != true}">
+        <section th:replace="~{work/overview :: alerts}"></section>
+      </th:block>
+      <section id="home-alerts" class="panel work-side" th:if="${deferred == true}" aria-label="업무 알림">
         <div class="panel-heading">
-          <h2 id="alert-title">업무 알림</h2>
-          <a th:href="@{/alerts}" class="text-link" th:text="|미확인 ${board.unread()}건 →|"></a>
+          <h2>업무 알림</h2><a class="text-link" th:href="@{/alerts}">전체 보기 →</a>
         </div>
-        <a class="work-peek" th:each="alert,i : ${board.alerts}" th:if="${i.index < 4 and !alert.read()}" th:href="${alert.path}">
-          <span class="work-label" th:classappend="${alert.urgent() ? 'work-urgent' : ''}" th:text="${alert.label}"></span>
-          <strong th:text="${alert.subject}"></strong>
-          <small class="work-meta" th:text="${alert.detail}"></small>
-        </a>
-        <div th:if="${board.unread()==0}" class="empty-state compact-empty">미확인 알림이 없습니다.</div>
-        <a class="work-all text-link" th:href="@{/alerts}">알림 전체 보기 →</a>
+        <div class="alert-placeholder" aria-hidden="true"><span></span><span></span></div>
       </section>
+    </div>
+    <th:block th:if="${deferred != true}">
+      <div th:replace="~{work/overview :: summary}"></div>
+    </th:block>
+    <div id="home-summary" class="panel summary-loading" th:if="${deferred == true}">
+      <span role="status">업무 알림과 현황을 보려면 전체 화면을 열어 주세요.</span>
+      <button type="button" class="button compact" hidden data-retry>다시 시도</button>
+      <a class="text-link" data-full th:href="@{/home(full=true,view=${view},mine=${mine},payments=${param.payments},field=${param.field},care=${param.care})}">전체 화면 열기</a>
     </div>
   </main>
 </div>

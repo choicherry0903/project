@@ -1,4 +1,26 @@
 .dashboard [hidden] { display:none !important; }
+.dashboard .login-elapsed { display:block; color:#52665f; font-size:12px; margin-top:4px; }
+.dashboard .home-jumps { display:flex; gap:4px; margin:-8px 0 14px; flex-wrap:wrap; }
+.dashboard .home-jumps a {
+  text-align:center; padding:10px 14px; color:var(--accent); font-size:14px;
+  background:white; border:1px solid #d7e4dc; border-radius:8px; font-weight:650; white-space:nowrap;
+}
+.dashboard .home-jumps a:is(:hover,:focus-visible) { background:#e4f2ec; border-color:var(--accent); }
+.dashboard :is(#home-summary,#home-finance) { scroll-margin-top:16px; }
+@media (max-width:760px) {
+  .dashboard .home-jumps a { flex:auto; padding:11px 5px; font-size:13px; }
+}
+.dashboard .work-columns { margin-bottom:22px; }
+.dashboard .work-list { max-height:max(410px,60vh); overflow:auto; }
+.dashboard .work-list > .panel-heading { position:sticky; top:0; background:#fff; z-index:1; }
+.dashboard .summary-loading {
+  position:relative; display:flex; align-items:center; flex-wrap:wrap; padding:20px; gap:14px;
+  color:#4a6057; font-size:14px; word-break:keep-all;
+}
+.dashboard .summary-loading [role=status] { flex:1 1 240px; }
+.dashboard .alert-placeholder { padding:24px 20px; }
+.dashboard .alert-placeholder span { display:block; width:80%; height:12px; border-radius:4px; background:#edf3ef; }
+.dashboard .alert-placeholder span + span { margin-top:14px; width:55%; }
 .dashboard [data-panel], .dashboard .work-list { scroll-margin-top:16px; position:relative; }
 .dashboard .work-stat, .dashboard [data-filter] { position:relative; transition:background-color .15s, border-color .15s; }
 .dashboard .work-stat span { display:flex; align-items:center; justify-content:space-between; }

@@ -1,5 +1,6 @@
 package com.roofandwall.interior.care;
 
+import com.roofandwall.interior.auth.service.BoardAccess;
 import com.roofandwall.interior.finance.FinancePermissions;
 import com.roofandwall.interior.work.WorkCase;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -17,12 +18,12 @@ public class CareBoard {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private final JdbcClient jdbc;
     private final CareSchema schema;
-    private final FinancePermissions permissions;
+    private final BoardAccess access;
 
-    public CareBoard(JdbcClient jdbc, CareSchema schema, FinancePermissions permissions) {
+    public CareBoard(JdbcClient jdbc, CareSchema schema, BoardAccess access) {
         this.jdbc = jdbc;
         this.schema = schema;
-        this.permissions = permissions;
+        this.access = access;
     }
 
     public enum Group {
@@ -65,11 +66,11 @@ public class CareBoard {
     public Report summary(long company, long staff, LocalDate today, List<WorkCase> cases) {
         var report = new Report(new EnumMap<>(Group.class));
         if (!schema.ready()) return report;
-        var member = permissions.membership(company, staff);
-        if (member == null) return report;
         var sites = new HashMap<Long,WorkCase>();
         for (var site : cases) if (site.projectId()!=null) sites.put(site.projectId(),site);
         if (sites.isEmpty()) return report;
+        var member = access.membership(company, staff);
+        if (member == null) return report;
         inspections(company,member,today,sites,report);
         warranties(company,staff,today,sites,report);
         repairs(company,staff,today,sites,report);

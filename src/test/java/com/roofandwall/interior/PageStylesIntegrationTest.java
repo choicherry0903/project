@@ -65,7 +65,11 @@ class PageStylesIntegrationTest {
     void keepsLoginAndDashboardIndependentOfPageNavigation() throws Exception {
         String login = mvc.perform(get("/login")).andExpect(status().isOk()).andReturn()
                 .getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(styles(login)).containsExactly("app");
+        // 홈 CSS는 낮은 우선순위로만 예열하고 로그인 화면에는 적용하지 않는다.
+        assertThat(styles(login)).containsExactly("app", "work", "dashboard");
+        assertThat(login).contains("rel=\"prefetch\" as=\"style\" href=\"/css/work.css\"",
+                "rel=\"prefetch\" as=\"style\" href=\"/css/dashboard.css\"")
+                .containsOnlyOnce("rel=\"stylesheet\"");
         assertThat(login).doesNotContain("/js/navigation.js");
         String home = page("/home");
         assertThat(home).contains("/js/dashboard.js").doesNotContain("/js/navigation.js");

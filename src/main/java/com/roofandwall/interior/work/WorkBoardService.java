@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -64,11 +65,22 @@ public class WorkBoardService {
         public long unread() { return alerts.stream().filter(a -> !a.read()).count(); }
         public long incomingCount() { return incoming.size(); }
         public long unassignedCount() { return unassigned.size(); }
+        public boolean hasProjects() { return WorkBoardService.hasProjects(cases); }
+    }
+
+    public String todayLabel() {
+        return DAY.format(java.time.LocalDate.now(clock));
+    }
+
+    // 미전환 상담은 현장이 아니다. 보류·완료·담당 미지정 현장은 모두 수금과 경영 집계에 포함한다.
+    private static boolean hasProjects(List<WorkCase> cases) {
+        return cases.stream().anyMatch(site -> site.projectId() != null);
     }
 
     // 업무 탭은 표시할 목록만 가져오고, 나머지는 건수만 집계한다.
     public record WorkList(List<TaskItem> work, long today, long overdue, List<WorkCase> incoming,
-                           List<WorkCase> unassigned, long incomingCount, long unassignedCount) {}
+                           List<WorkCase> unassigned, long incomingCount, long unassignedCount,
+                           boolean noVisibleCases) {}
 
     @Transactional(readOnly = true)
     public WorkList workList(long company, long staff, boolean mine, String view) {
@@ -80,10 +92,12 @@ public class WorkBoardService {
             return withCases(List.of(), counts.today(), counts.overdue(), cases, now);
         }
         var counts = repository.caseCounts(company, now.toLocalDate());
+        // VISIBLE_TASKS always belongs to a visible project or an unconverted inquiry.
+        if (counts.total() == 0) return new WorkList(List.of(), 0, 0, List.of(), List.of(), 0, 0, true);
         var all = tasks.forDashboard(company, "done".equals(view), assignee);
         var selected = selectTasks(all, view, now);
         return new WorkList(selected.work(), selected.today(), selected.overdue(), List.of(), List.of(),
-                counts.incoming(), counts.unassigned());
+                counts.incoming(), counts.unassigned(), false);
     }
 
     @Transactional(readOnly = true)
@@ -103,17 +117,40 @@ public class WorkBoardService {
 
     @Transactional(readOnly = true)
     public Board board(long company, long staff, boolean mine, String view) {
+        return build(company, staff, mine, view, Optional.empty());
+    }
+
+    @Transactional(readOnly = true)
+    public Board overview(long company, long staff, Optional<List<Alert>> taskAlerts) {
+        // 현황 조각은 업무 목록을 렌더링하지 않는다. 캐시가 없을 때에도 본인 미완료 건만 필요하다.
+        return build(company, staff, true, "open", taskAlerts);
+    }
+
+    private Board build(long company, long staff, boolean mine, String view, Optional<List<Alert>> cached) {
         var now = LocalDateTime.now(clock);
         var cases = repository.cases(company);
-        var all = tasks.forDashboard(company, "done".equals(view), mine ? staff : null);
+        if (cases.isEmpty()) return emptyBoard(company, staff);
+        List<TaskItem> all = cached.isPresent() ? List.of() : tasks.forDashboard(company, "done".equals(view), mine ? staff : null);
         var selected = selectTasks(all, view, now);
         var list = withCases(selected.work(), selected.today(), selected.overdue(), cases, now);
-        var summary = collections.summary(company,staff,now.toLocalDate());
+        var summary = hasProjects(cases) ? collections.summary(company, staff, now.toLocalDate())
+                : CollectionBoard.Summary.empty();
         var progress = operations.summary(company, staff, now.atZone(clock.getZone()).toOffsetDateTime(), cases);
         var aftercare = care.summary(company,staff,now.toLocalDate(),cases);
-        var alerts = collect(company, staff, now, all, cases, list.unassigned(), summary, progress, aftercare);
+        var personal = cached.orElseGet(() -> taskAlerts(company, staff, now, all));
+        var alerts = collect(company, staff, now, personal, cases, list.unassigned(), summary, progress, aftercare);
         return new Board(DAY.format(now), list.work(), list.today(), list.overdue(), list.incoming(), list.unassigned(), alerts,
                 summary,progress,aftercare,now,cases);
+    }
+
+    // No second round trip for a workspace with no active records. Let each module
+    // produce its normal empty filters and labels, without fabricating any data.
+    Board emptyBoard(long company, long staff) {
+        var now = LocalDateTime.now(clock);
+        var progress = operations.summary(company, staff, now.atZone(clock.getZone()).toOffsetDateTime(), List.of());
+        var aftercare = care.summary(company, staff, now.toLocalDate(), List.of());
+        return new Board(DAY.format(now), List.of(), 0, 0, List.of(), List.of(), List.of(),
+                CollectionBoard.Summary.empty(), progress, aftercare, now, List.of());
     }
 
     private record SelectedTasks(List<TaskItem> work, long today, long overdue) {}
@@ -146,7 +183,7 @@ public class WorkBoardService {
                                       List<WorkCase> cases, LocalDateTime now) {
         var incoming = cases.stream().filter(c -> isToday(c.received(), now)).toList();
         var missing = cases.stream().filter(c -> c.open() && !c.missing().isEmpty()).toList();
-        return new WorkList(work, today, overdue, incoming, missing, incoming.size(), missing.size());
+        return new WorkList(work, today, overdue, incoming, missing, incoming.size(), missing.size(), false);
     }
 
     private static boolean isToday(LocalDateTime value, LocalDateTime now) {
@@ -154,9 +191,7 @@ public class WorkBoardService {
     }
 
     // 작업 변경·기한 경과·새 상담으로 상황이 달라지면 확인 상태도 독립적으로 관리한다.
-    private List<Alert> collect(long company, long staff, LocalDateTime now, List<TaskItem> all,
-                                List<WorkCase> cases, List<WorkCase> missing, CollectionBoard.Summary summary,
-                                OperationsBoard.Report progress, CareBoard.Report aftercare) {
+    static List<Alert> taskAlerts(long company, long staff, LocalDateTime now, List<TaskItem> all) {
         String prefix = "work:" + company + ":" + staff + ":";
         var alerts = new ArrayList<Alert>();
         for (var task : all) {
@@ -167,6 +202,14 @@ public class WorkBoardService {
             alerts.add(new Alert(key, late ? "기한 초과" : "오늘 업무", task.customerName() + " · " + task.kind(),
                     "/tasks/" + task.id() + "/edit", task.dueLabel() + "까지"));
         }
+        return alerts;
+    }
+
+    private List<Alert> collect(long company, long staff, LocalDateTime now, List<Alert> personal,
+                                List<WorkCase> cases, List<WorkCase> missing, CollectionBoard.Summary summary,
+                                OperationsBoard.Report progress, CareBoard.Report aftercare) {
+        String prefix = "work:" + company + ":" + staff + ":";
+        var alerts = new ArrayList<>(personal);
         var projects = new java.util.HashMap<Long, WorkCase>();
         if (!summary.all().isEmpty()) {
             for (var c : cases) if (c.projectId()!=null) projects.put(c.projectId(),c);

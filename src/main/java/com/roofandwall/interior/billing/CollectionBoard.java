@@ -37,6 +37,10 @@ public class CollectionBoard {
     public record Review(long projectId, String subject) {}
 
     public record Summary(List<Due> all, List<Due> soon, List<Due> late, List<Review> review) {
+        public static Summary empty() {
+            return new Summary(List.of(), List.of(), List.of(), List.of());
+        }
+
         public List<String> filters() { return List.of("all","soon","late"); }
         public List<Due> rows(String filter) {
             return switch (filter) {
@@ -62,7 +66,7 @@ public class CollectionBoard {
 
     // 변경·거래를 각각 먼저 합산해 여러 변경과 여러 입금이 있는 계약에서 중복 집계하지 않는다.
     public Summary summary(long company,long staff,LocalDate today) {
-        if (!schema.ready()) return new Summary(List.of(),List.of(),List.of(),List.of());
+        if (!schema.ready()) return Summary.empty();
         var data = jdbc.sql("""
                 WITH adjustments AS (
                     SELECT contract_id, SUM(delta_amount) AS delta

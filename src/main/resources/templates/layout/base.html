@@ -8,6 +8,7 @@
 </th:block>
 <th:block th:fragment="dashboard">
   <th:block th:replace="~{layout/base :: base('업무 홈')}"></th:block>
+  <link rel="preload" as="script" th:href="@{/js/dashboard.js}">
   <link rel="stylesheet" th:href="@{/css/work.css}">
   <link rel="stylesheet" th:if="${careReady}" th:href="@{/css/care.css}">
   <link rel="stylesheet" th:if="${briefingReady}" th:href="@{/css/briefing.css}">

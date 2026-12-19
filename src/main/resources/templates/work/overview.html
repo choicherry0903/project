@@ -1,0 +1,32 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="results">
+  <section class="panel work-side" th:fragment="alerts" id="home-alerts" aria-labelledby="alert-title">
+    <div class="panel-heading">
+      <h2 id="alert-title">업무 알림</h2>
+      <a th:href="@{/alerts}" class="text-link" th:text="|미확인 ${board.unread()}건 →|"></a>
+    </div>
+    <a class="work-peek" th:each="alert,i : ${board.alerts}" th:if="${i.index < 4 and !alert.read()}" th:href="${alert.path}">
+      <span class="work-label" th:classappend="${alert.urgent() ? 'work-urgent' : ''}" th:text="${alert.label}"></span>
+      <strong th:text="${alert.subject}"></strong>
+      <small class="work-meta" th:text="${alert.detail}"></small>
+    </a>
+    <div th:if="${board.unread()==0}" class="empty-state compact-empty">미확인 알림이 없습니다.</div>
+    <a class="work-all text-link" th:href="@{/alerts}">알림 전체 보기 →</a>
+  </section>
+  <div id="home-summary" th:fragment="summary">
+    <th:block th:if="${digest!=null}">
+      <section th:replace="~{briefing/home :: digest(${digest})}"></section>
+    </th:block>
+    <th:block th:if="${billingReady}">
+      <section th:replace="~{work/collections :: summary(${board.collections})}"></section>
+    </th:block>
+    <th:block th:if="${operationsReady}">
+      <section th:replace="~{work/status :: summary(${board.operations},${fieldFilter},'field')}"></section>
+    </th:block>
+    <th:block th:if="${careReady}">
+      <section th:replace="~{work/status :: summary(${board.care},${careFilter},'care')}"></section>
+    </th:block>
+    <th:block th:if="${financeReady and financeSummary != null}">
+      <section th:replace="~{report/home :: summary(${financeSummary})}"></section>
+    </th:block>
+  </div>
+</th:block>

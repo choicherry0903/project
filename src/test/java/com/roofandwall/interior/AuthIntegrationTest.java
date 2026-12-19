@@ -58,6 +58,10 @@ class AuthIntegrationTest {
     void loginScreenIsPublicAndHasCsrfAndFeedback() throws Exception {
         mvc.perform(get("/login"))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"/login\"")))
+                .andExpect(content().string(containsString("method=\"post\"")))
+                .andExpect(content().string(containsString("id=\"login-status\" role=\"status\"")))
+                .andExpect(content().string(containsString("id=\"login-retry\"")))
                 .andExpect(content().string(containsString("name=\"_csrf\"")))
                 .andExpect(content().string(containsString("autocomplete=\"current-password\"")));
         mvc.perform(get("/login?error"))

@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head><th:block th:replace="~{layout/base :: base('로그인')}"></th:block></head>
+<head>
+  <th:block th:replace="~{layout/base :: base('로그인')}"></th:block>
+  <link rel="prefetch" as="style" th:href="@{/css/work.css}">
+  <link rel="prefetch" as="style" th:href="@{/css/dashboard.css}">
+</head>
 <body class="login-page">
 <main class="login-card">
   <a class="brand" th:href="@{/login}"><span class="brand-mark" aria-hidden="true">집</span><span>지붕과벽<small>업무 관리</small></span></a>
@@ -12,7 +16,67 @@
     <div class="field"><label for="password">비밀번호</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="비밀번호를 입력하세요" required></div>
     <button class="button primary full-width" type="submit">로그인</button>
   </form>
+  <p id="login-status" role="status" aria-atomic="true"></p>
+  <a id="login-retry" class="text-link" th:href="@{/login}" hidden>로그인 화면 다시 열기</a>
   <p class="login-help">기존 직원 계정을 사용해 주세요.<br>계정 발급 및 이용 문의는 관리자에게 연락해 주세요.</p>
 </main>
+<script>
+(() => {
+  // 인증 정보와 CSRF 토큰은 브라우저의 기본 양식 전송에 맡긴다.
+  const form = document.querySelector('.login-form');
+  const button = form.querySelector('button');
+  const status = document.getElementById('login-status');
+  const retry = document.getElementById('login-retry');
+  const alert = document.querySelector('.login-alert');
+  const startKey = 'cms.login.start';
+  let slow, delayed;
+
+  function reset() {
+    clearTimeout(slow);
+    clearTimeout(delayed);
+    form.removeAttribute('aria-busy');
+    button.disabled = false;
+    button.textContent = '로그인';
+    status.textContent = '';
+    retry.hidden = true;
+    if (alert) alert.hidden = false;
+    try { sessionStorage.removeItem(startKey); } catch {}
+  }
+
+  function showRecovery() {
+    clearTimeout(slow);
+    clearTimeout(delayed);
+    status.textContent = '응답이 지연되고 있습니다. 연결 상태를 확인하고 계속 기다리거나 로그인 화면을 다시 열어 주세요.';
+    retry.hidden = false;
+  }
+
+  form.addEventListener('submit', event => {
+    if (event.defaultPrevented) return;
+    if (button.disabled) {
+      event.preventDefault();
+      return;
+    }
+    if (alert) alert.hidden = true;
+    if (navigator.onLine === false) {
+      event.preventDefault();
+      status.textContent = '인터넷 연결을 확인한 후 로그인을 다시 눌러 주세요.';
+      return;
+    }
+    try { sessionStorage.setItem(startKey, String(Date.now())); } catch {}
+    form.setAttribute('aria-busy', 'true');
+    button.disabled = true;
+    button.textContent = '로그인 중…';
+    status.textContent = '직원 계정을 확인하고 있습니다.';
+    slow = setTimeout(() => {
+      status.textContent = '업무 홈을 여는 데 시간이 걸리고 있습니다. 잠시만 기다려 주세요.';
+    }, 3000);
+    // 처리 여부를 모르는 POST는 재전송하지 않고 새 로그인 페이지로만 안내한다.
+    delayed = setTimeout(showRecovery, 15000);
+  });
+  window.addEventListener('offline', () => { if (button.disabled) showRecovery(); });
+  window.addEventListener('pageshow', event => { if (event.persisted) reset(); });
+  reset();
+})();
+</script>
 </body>
 </html>

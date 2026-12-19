@@ -24,13 +24,15 @@ public class WorkController {
     private static final Set<String> PAYMENTS = Set.of("all", "soon", "late");
     private final WorkBoardService boards;
     private final WorkDirectory directory;
+    private final HomeTaskSnapshot snapshot;
 
     private final FinanceReportService reports;
     private final BriefingService briefing;
     private final Clock clock;
 
     public WorkController(WorkBoardService boards, WorkDirectory directory, FinanceReportService reports,
-                          BriefingService briefing, Clock clock) {
+                          BriefingService briefing, Clock clock, HomeTaskSnapshot snapshot) {
+        this.snapshot = snapshot;
         this.briefing = briefing;
         this.boards = boards;
         this.directory = directory;
@@ -48,6 +50,11 @@ public class WorkController {
 
     @GetMapping("/home")
     public String home(@AuthenticationPrincipal StaffPrincipal staff, Model model,
+                       @RequestHeader(value = "Sec-Fetch-Dest", defaultValue = "") String destination,
+                       @RequestHeader(value = "X-Cms-Fragment", defaultValue = "") String fragment,
+                       @RequestHeader(value = "X-Cms-Overview", defaultValue = "") String overviewId,
+                       @RequestHeader(value = "Accept", defaultValue = "") String accept,
+                       @RequestParam(defaultValue = "false") boolean full,
                        @RequestParam(defaultValue = "open") String view,
                        @RequestParam(defaultValue = "") String payments,
                        @RequestParam(defaultValue = "") String field,
@@ -55,19 +62,43 @@ public class WorkController {
                        @RequestParam(defaultValue = "false") boolean mine) {
         if (!directory.ready()) return "redirect:/aicounsult";
         view = filters(model, view, mine);
+        // A browser navigation gets actionable tasks first. Keep complete HTML for non-browser
+        // clients, the explicit fallback, and the existing task POST -> redirect -> fetch flow.
+        boolean overview = "home-summary".equals(fragment);
+        boolean document = "document".equals(destination) ||
+                (destination.isEmpty() && accept.contains("text/html"));
+        long company = staff.getCompanyId(), account = staff.getAccountId();
+        WorkBoardService.Board board;
+        if (document && !full && !overview) {
+            var list = boards.workList(company, account, mine, view);
+            if (!list.noVisibleCases()) {
+                model.addAttribute("deferred", true);
+                if ("open".equals(view)) model.addAttribute("overviewId", snapshot.remember(company, account, list.work()));
+                model.addAttribute("day", boards.todayLabel());
+                model.addAttribute("board", list);
+                return "work/home";
+            }
+            board = boards.emptyBoard(company, account);
+        } else if (overview) {
+            board = boards.overview(company, account, snapshot.take(overviewId, company, account));
+        } else {
+            board = boards.board(company, account, mine, view);
+        }
         model.addAttribute("payments", PAYMENTS.contains(payments) ? payments : "");
-        var board = boards.board(staff.getCompanyId(), staff.getAccountId(), mine, view);
         model.addAttribute("board", board);
+        model.addAttribute("day", board.day());
         model.addAttribute("fieldFilter", board.operations().selected(field));
         model.addAttribute("careFilter", board.care().selected(care));
-        var finance = Boolean.TRUE.equals(model.getAttribute("financeReady"))
-                ? reports.summary(staff.getCompanyId(),java.time.YearMonth.now(clock)) : null;
+        var month = java.time.YearMonth.now(clock);
+        var finance = !Boolean.TRUE.equals(model.getAttribute("financeReady")) ? null
+                : board.hasProjects() ? reports.summary(company, month)
+                : FinanceReportService.emptySummary(company, month);
         if (finance!=null) model.addAttribute("financeSummary",finance);
         if (Boolean.TRUE.equals(model.getAttribute("briefingReady"))) {
             model.addAttribute("digest",briefing.build(staff.getCompanyId(),board,finance,
                     Boolean.TRUE.equals(model.getAttribute("financeAdmin"))));
         }
-        return "work/home";
+        return overview ? "work/overview :: results" : "work/home";
     }
 
     private String filters(Model model, String view, boolean mine) {

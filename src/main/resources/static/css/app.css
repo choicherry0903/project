@@ -100,6 +100,19 @@ dd { margin: 0; color: #7f8d85; }
 .login-heading { margin: 36px 0 26px; }
 .login-form { display: grid; gap: 20px; }
 .login-form .button { min-height: 46px; margin-top: 4px; cursor: pointer; }
+.login-form .button:disabled { cursor: wait; opacity: 1; }
+.login-form .button:disabled::before {
+  content: ""; width: 14px; height: 14px; margin-right: 9px;
+  border: 2px solid #ffffff66; border-top-color: white; border-radius: 50%;
+  animation: login-spin .9s linear infinite;
+}
+@keyframes login-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .login-form .button:disabled::before { animation: none; } }
+@media (max-width: 760px) { .login-form input { font-size: 16px; } }
+#login-status { margin: 0; font-size: 13px; text-align: center; color: var(--ink); word-break: keep-all; }
+#login-status:not(:empty) { min-height: 40px; margin: 24px 0 0; }
+#login-status:not(:empty) ~ .login-help { display: none; }
+#login-retry:not([hidden]) { display: block; padding: 12px 0; text-align: center; text-decoration: underline; }
 .login-help { color: var(--muted); font-size: 12px; text-align: center; margin: 24px 0 0; }
 .login-alert { border-radius: 8px; padding: 12px; background: #edf2e8; font-size: 12px; margin-bottom: 20px; }
 .error-alert { color: #903c32; background: #fff0ed; }

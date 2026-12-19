@@ -15,6 +15,11 @@ server:
       min-spare: 2
 
 spring:
+  datasource:
+    hikari:
+      minimum-idle: 1
+      # Let pool creation return immediately if the database is starting up.
+      initialization-fail-timeout: -1
   web:
     resources:
       cache:

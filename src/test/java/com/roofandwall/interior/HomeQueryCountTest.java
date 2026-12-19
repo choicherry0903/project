@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestExecutionListeners;
 import org.springframework.test.context.support.DependencyInjectionTestExecutionListener;
@@ -37,11 +38,17 @@ class HomeQueryCountTest {
                 """);
         long first = home(0); // 최초 스키마 확인 비용은 별도로 측정한다.
         long empty = home(0);
+        long emptyStart = landing(false);
         addProject(1);
         long one = home(1);
+        long initial = landing(true);
         for (int i = 2; i <= 12; i++) addProject(i);
         long many = home(12);
+        long initialMany = landing(true);
         System.out.printf("GET /home SQL: first=%d empty=%d one=%d twelve=%d%n", first, empty, one, many);
+        System.out.printf("GET /home document SQL: empty=%d one=%d twelve=%d%n", emptyStart, initial, initialMany);
+        assertThat(emptyStart).isEqualTo(empty).isLessThanOrEqualTo(2);
+        assertThat(initial).isEqualTo(initialMany).isLessThanOrEqualTo(3).isLessThan(one);
         long tasks = measure("/home/tasks?view=today", "오늘");
         long payments = measure("/home/panel?panel=payments&payments=all", "id=\"collections\"");
         long field = measure("/home/panel?panel=field&field=sites", "id=\"construction\"");
@@ -50,11 +57,56 @@ class HomeQueryCountTest {
                 tasks, payments, field, care);
         assertThat(empty).isPositive();
         assertThat(one).isPositive();
-        assertThat(many).as("현장별 추가 조회 방지").isEqualTo(one).isLessThanOrEqualTo(20);
+        assertThat(many).as("현장별 추가 조회 방지").isEqualTo(one).isLessThanOrEqualTo(17);
         assertThat(tasks).as("오늘 업무").isPositive().isLessThanOrEqualTo(5);
         assertThat(payments).as("수금 현황").isPositive().isLessThan(many);
         assertThat(field).as("시공 현황").isPositive().isLessThan(many);
         assertThat(care).as("준공·A/S 현황").isPositive().isLessThan(many);
+    }
+
+    private long landing(boolean defer) throws Exception {
+        var staff = new StaffPrincipal(1, 1, "owner", "unused", "관리자", "ADMIN", true);
+        var session = new MockHttpSession();
+        long before = reads();
+        var page = mvc.perform(get("/home").session(session).header("Sec-Fetch-Dest", "document").with(user(staff)))
+                .andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        long queries = reads() - before;
+        assertThat(page).contains("id=\"work-stats\"", "id=\"work-list\"", "id=\"home-alerts\"", "id=\"home-summary\"");
+        if (defer) {
+            assertThat(page).contains("검증 현장 1", "summary-loading", "full=true", "name=\"_csrf\"",
+                            "현황 바로가기", "href=\"#construction\"", "href=\"#home-finance\"")
+                    .doesNotContain("id=\"construction\"", "id=\"collections\"");
+            var id = java.util.regex.Pattern.compile("data-overview=\"([a-f0-9-]+)\"").matcher(page);
+            assertThat(id.find()).isTrue();
+            long fragmentStart = reads();
+            var secondary = mvc.perform(get("/home?field=sites&mine=true").session(session)
+                            .header("X-Cms-Overview",id.group(1)).header("X-Cms-Fragment","home-summary").with(user(staff)))
+                    .andExpect(status().isOk()).andReturn().getResponse()
+                    .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            long summaryQueries = reads() - fragmentStart;
+            System.out.printf("GET /home split SQL: first=%d secondary=%d total=%d%n",
+                    queries, summaryQueries, queries + summaryQueries);
+            assertThat(queries + summaryQueries).isLessThanOrEqualTo(19);
+            long retry = reads();
+            var fresh = mvc.perform(get("/home?field=sites&mine=true").session(session)
+                            .header("X-Cms-Overview",id.group(1)).header("X-Cms-Fragment","home-summary").with(user(staff)))
+                    .andExpect(status().isOk()).andReturn().getResponse()
+                    .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            assertThat(reads() - retry).isEqualTo(summaryQueries + 1);
+            assertThat(fresh).isEqualTo(secondary);
+            assertThat(secondary).contains("id=\"home-summary\"", "id=\"home-alerts\"", "시공 현황", "경영 현황",
+                            "id=\"collections\"", "id=\"home-finance\"", "오늘의 브리핑", "aria-expanded=\"true\"")
+                    .doesNotContain("<html", "id=\"work-list\"", "id=\"work-stats\"", "summary-loading");
+            var fallback = mvc.perform(get("/home?full=true").header("Sec-Fetch-Dest","document").with(user(staff)))
+                    .andExpect(status().isOk()).andReturn().getResponse()
+                    .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            assertThat(fallback).contains("id=\"work-list\"", "id=\"collections\"", "id=\"construction\"")
+                    .doesNotContain("summary-loading");
+        } else {
+            assertThat(page).contains("시공 현황", "경영 현황", "오늘의 브리핑").doesNotContain("summary-loading");
+        }
+        return queries;
     }
 
     private long home(int projects) throws Exception {

@@ -1,7 +1,7 @@
 package com.roofandwall.interior.operations;
 
+import com.roofandwall.interior.auth.service.BoardAccess;
 import com.roofandwall.interior.work.WorkCase;
-import com.roofandwall.interior.work.WorkDirectory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -17,12 +17,12 @@ public class OperationsBoard {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM.dd HH:mm").withZone(SEOUL);
     private final JdbcClient jdbc;
     private final OperationsSchema schema;
-    private final WorkDirectory directory;
+    private final BoardAccess access;
 
-    public OperationsBoard(JdbcClient jdbc, OperationsSchema schema, WorkDirectory directory) {
+    public OperationsBoard(JdbcClient jdbc, OperationsSchema schema, BoardAccess access) {
         this.jdbc = jdbc;
         this.schema = schema;
-        this.directory = directory;
+        this.access = access;
     }
 
     public enum Group {
@@ -72,10 +72,10 @@ public class OperationsBoard {
     public Report summary(long company, long staff, OffsetDateTime now, List<WorkCase> cases) {
         var groups = new EnumMap<Group,List<Entry>>(Group.class);
         var report = new Report(groups);
-        if (!schema.ready() || !directory.active(company,staff)) return report;
+        if (!schema.ready()) return report;
         var sites = new HashMap<Long,WorkCase>();
         for (var site : cases) if (site.projectId()!=null) sites.put(site.projectId(), site);
-        if (sites.isEmpty()) return report;
+        if (sites.isEmpty() || !access.active(company, staff)) return report;
         for (var group : Group.values()) groups.put(group,new ArrayList<>());
         LocalDate today = now.atZoneSameInstant(SEOUL).toLocalDate();
         var day = today.atStartOfDay(SEOUL).toOffsetDateTime();

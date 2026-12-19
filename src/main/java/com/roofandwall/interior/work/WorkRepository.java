@@ -122,14 +122,14 @@ public class WorkRepository {
             AND (sales IS NULL OR (project_id IS NOT NULL AND manager IS NULL))
             """;
 
-    record CaseCounts(long incoming, long unassigned) {}
+    record CaseCounts(long incoming, long unassigned, long total) {}
 
     CaseCounts caseCounts(long company, LocalDate day) {
         return queryToday("""
-                SELECT COUNT(CASE WHEN %s THEN 1 END), COUNT(CASE WHEN %s THEN 1 END)
+                SELECT COUNT(CASE WHEN %s THEN 1 END), COUNT(CASE WHEN %s THEN 1 END), COUNT(*)
                 FROM (%s) entries
                 """.formatted(INCOMING, UNASSIGNED, CASE_ROWS), company, day)
-                .query((rs, n) -> new CaseCounts(rs.getLong(1), rs.getLong(2))).single();
+                .query((rs, n) -> new CaseCounts(rs.getLong(1), rs.getLong(2), rs.getLong(3))).single();
     }
 
     List<WorkCase> listCases(long company, LocalDate day) {

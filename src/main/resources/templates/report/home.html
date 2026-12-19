@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org"><body>
-<section class="panel report-home" th:fragment="summary(data)" th:if="${financeReady and data != null}" aria-label="경영 현황">
+<section id="home-finance" class="panel report-home" th:fragment="summary(data)" th:if="${financeReady and data != null}" aria-label="경영 현황">
   <div class="panel-heading"><h2 th:text="|${data.month.monthValue}월 경영 현황|"></h2>
     <div class="form-actions">
       <a class="text-link" th:if="${financeAdmin and careReady}" th:href="@{/finance/analytics(month=${data.month})}">경영 분석 →</a>

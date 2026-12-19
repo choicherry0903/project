@@ -1,7 +1,7 @@
 package com.roofandwall.interior.auth.controller;
 
+import com.roofandwall.interior.auth.service.BoardAccess;
 import com.roofandwall.interior.auth.service.StaffPrincipal;
-import com.roofandwall.interior.finance.FinancePermissions;
 import com.roofandwall.interior.work.WorkDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -20,12 +20,12 @@ import org.springframework.web.server.ResponseStatusException;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class CurrentStaffAdvice {
     private final WorkDirectory directory;
-    private final FinancePermissions finance;
+    private final BoardAccess access;
     private final SecurityContextLogoutHandler logout = new SecurityContextLogoutHandler();
 
-    public CurrentStaffAdvice(WorkDirectory directory, FinancePermissions finance) {
+    public CurrentStaffAdvice(WorkDirectory directory, BoardAccess access) {
         this.directory = directory;
-        this.finance = finance;
+        this.access = access;
     }
 
     @ModelAttribute("workReady")
@@ -37,7 +37,7 @@ public class CurrentStaffAdvice {
     public StaffPrincipal currentStaff(@AuthenticationPrincipal StaffPrincipal staff,
                                        HttpServletRequest request, HttpServletResponse response, Model model) {
         // membership도 같은 소속·활성 상태·이메일 인증을 확인한다. 재무 스키마가 없는 업체는 기존 검사를 사용한다.
-        var member = staff == null ? null : finance.membership(staff.getCompanyId(), staff.getAccountId());
+        var member = staff == null ? null : access.verify(staff, request);
         if (staff != null && member == null && !directory.active(staff.getCompanyId(),staff.getAccountId())) {
             logout.logout(request,response,SecurityContextHolder.getContext().getAuthentication());
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
