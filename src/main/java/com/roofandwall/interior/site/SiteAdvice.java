@@ -4,7 +4,6 @@ import com.roofandwall.interior.auth.service.StaffPrincipal;
 import com.roofandwall.interior.billing.BillingSchema;
 import com.roofandwall.interior.care.CareSchema;
 import com.roofandwall.interior.operations.OperationsSchema;
-import com.roofandwall.interior.finance.FinancePermissions;
 import org.springframework.ui.Model;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,24 +18,18 @@ public class SiteAdvice {
 
     private final OperationsSchema operations;
 
-    private final FinancePermissions finance;
-
     private final CareSchema care;
 
-    public SiteAdvice(SiteSchema schema, BillingSchema billing, OperationsSchema operations, FinancePermissions finance, CareSchema care) {
+    public SiteAdvice(SiteSchema schema, BillingSchema billing, OperationsSchema operations, CareSchema care) {
         this.care = care;
         this.schema = schema;
         this.billing = billing;
         this.operations = operations;
-        this.finance = finance;
     }
 
-    @ModelAttribute
-    public void financeAccess(@AuthenticationPrincipal StaffPrincipal staff, Model model) {
-        var member = staff == null ? null : finance.membership(staff.getCompanyId(), staff.getAccountId());
-        model.addAttribute("financeReady",member!=null && (member.admin() || member.enabled()));
-        model.addAttribute("financeAdmin",member!=null && member.admin());
-        model.addAttribute("briefingReady",member!=null && care.ready());
+    @ModelAttribute("briefingReady")
+    public boolean briefingReady(Model model) {
+        return Boolean.TRUE.equals(model.getAttribute("hasMembership")) && care.ready();
     }
 
     @ModelAttribute("careReady")

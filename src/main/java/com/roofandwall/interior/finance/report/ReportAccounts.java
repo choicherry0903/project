@@ -28,7 +28,10 @@ class ReportAccounts {
     Map<Long,Account> read(long company) {
         Map<Long,Account> accounts = new LinkedHashMap<>();
         jdbc.sql("""
-                SELECT k.*,e.revision FROM interior_cms.construction_contracts k
+                SELECT k.id,k.version,k.project_id,k.estimate_id,e.revision,k.quoted_amount,k.total_amount,
+                       k.consented_at,k.consent_method,k.start_date,k.end_date,k.customer_name,k.customer_phone,
+                       k.site_name,k.site_address,k.issuer
+                FROM interior_cms.construction_contracts k
                 JOIN interior_cms.construction_projects p ON p.company_id=k.company_id AND p.id=k.project_id
                 JOIN interior_cms.customers c ON c.company_id=p.company_id AND c.id=p.customer_id AND NOT c.archived
                 LEFT JOIN interior_cms.estimates e ON e.company_id=k.company_id AND e.project_id=p.id AND e.id=k.estimate_id
@@ -43,7 +46,10 @@ class ReportAccounts {
             accounts.put(contract.projectId(),new Account(contract,new ArrayList<>(),new ArrayList<>(),new ArrayList<>()));
         });
         if (accounts.isEmpty()) return accounts;
-        jdbc.sql("SELECT t.*,k.project_id,e.revision FROM interior_cms.contract_changes t " + ACTIVE + """
+        jdbc.sql("""
+                SELECT t.id,t.estimate_id,t.delta_amount,t.consented_at,t.consent_method,k.project_id,e.revision
+                FROM interior_cms.contract_changes t
+                """ + ACTIVE + """
                 LEFT JOIN interior_cms.estimates e ON e.company_id=t.company_id AND e.project_id=p.id AND e.id=t.estimate_id
                 WHERE t.company_id=:company ORDER BY t.id
                 """).param("company",company).query(r -> {
@@ -55,7 +61,10 @@ class ReportAccounts {
         // 다른 계약의 회차를 잘못 참조하는 과거 거래는 해당 계약의 검증에만 영향을 줘야 한다.
         record PlanKey(long project, long plan) {}
         var paid = new HashMap<PlanKey,Long>();
-        jdbc.sql("SELECT t.*,k.project_id FROM interior_cms.payment_transactions t " + ACTIVE +
+        jdbc.sql("""
+                SELECT t.id,t.plan_id,t.original_transaction_id,t.type,t.transaction_date,t.amount,t.method,k.project_id
+                FROM interior_cms.payment_transactions t
+                """ + ACTIVE +
                 " WHERE t.company_id=:company ORDER BY t.id DESC").param("company",company).query(r -> {
             var entry=new Entry(r.getLong("id"),r.getLong("plan_id"),r.getObject("original_transaction_id",Long.class),
                     r.getString("type"),r.getObject("transaction_date",LocalDate.class),r.getLong("amount"),
@@ -64,7 +73,10 @@ class ReportAccounts {
         });
         for (var account : accounts.values()) for (var e : account.entries().reversed())
             paid.merge(new PlanKey(account.contract().projectId(),e.planId()),e.signed(),Math::addExact);
-        jdbc.sql("SELECT t.*,k.project_id FROM interior_cms.payment_plans t " + ACTIVE +
+        jdbc.sql("""
+                SELECT t.id,t.version,t.name,t.due_date,t.amount,k.project_id
+                FROM interior_cms.payment_plans t
+                """ + ACTIVE +
                 " WHERE t.company_id=:company").param("company",company).query(r -> {
             var id=r.getLong("id");
             long project=r.getLong("project_id");

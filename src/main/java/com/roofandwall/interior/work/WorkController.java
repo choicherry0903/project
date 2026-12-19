@@ -19,6 +19,8 @@ import java.util.Set;
 
 @Controller
 public class WorkController {
+    private static final Set<String> VIEWS = Set.of("open", "today", "late", "done", "new", "unassigned");
+    private static final Set<String> PAYMENTS = Set.of("all", "soon", "late");
     private final WorkBoardService boards;
     private final WorkDirectory directory;
 
@@ -51,10 +53,8 @@ public class WorkController {
                        @RequestParam(defaultValue = "") String care,
                        @RequestParam(defaultValue = "false") boolean mine) {
         if (!directory.ready()) return "redirect:/aicounsult";
-        if (!Set.of("open", "today", "late", "done", "new", "unassigned").contains(view)) view = "open";
-        model.addAttribute("view", view);
-        model.addAttribute("payments",Set.of("all","soon","late").contains(payments) ? payments : "");
-        model.addAttribute("mine", mine);
+        view = filters(model, view, mine);
+        model.addAttribute("payments", PAYMENTS.contains(payments) ? payments : "");
         var board = boards.board(staff.getCompanyId(), staff.getAccountId(), mine, view);
         model.addAttribute("board", board);
         model.addAttribute("fieldFilter", board.operations().selected(field));
@@ -67,6 +67,54 @@ public class WorkController {
                     Boolean.TRUE.equals(model.getAttribute("financeAdmin"))));
         }
         return "work/home";
+    }
+
+    private String filters(Model model, String view, boolean mine) {
+        if (!VIEWS.contains(view)) view = "open";
+        model.addAttribute("view", view);
+        model.addAttribute("mine", mine);
+        // Keep the initial HTML bounded even when one category contains many sites.
+        model.addAttribute("inlineRows", 5);
+        return view;
+    }
+
+    @GetMapping("/home/tasks")
+    public String tasks(@AuthenticationPrincipal StaffPrincipal staff, Model model,
+                        @RequestParam(defaultValue = "open") String view,
+                        @RequestParam(defaultValue = "false") boolean mine) {
+        if (!directory.ready()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        view = filters(model, view, mine);
+        model.addAttribute("board", boards.workList(staff.getCompanyId(), staff.getAccountId(), mine, view));
+        return "work/tasks :: results";
+    }
+
+    @GetMapping("/home/panel")
+    public String panel(@AuthenticationPrincipal StaffPrincipal staff, Model model,
+                        @RequestParam String panel, @RequestParam(defaultValue = "") String payments,
+                        @RequestParam(defaultValue = "") String field, @RequestParam(defaultValue = "") String care,
+                        @RequestParam(defaultValue = "open") String view,
+                        @RequestParam(defaultValue = "false") boolean mine) {
+        if (!directory.ready()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        filters(model, view, mine);
+        long company = staff.getCompanyId(), account = staff.getAccountId();
+        model.addAttribute("panel", panel);
+        if ("payments".equals(panel) && Boolean.TRUE.equals(model.getAttribute("billingReady"))) {
+            model.addAttribute("report", boards.collections(company, account));
+            model.addAttribute("payments", PAYMENTS.contains(payments) ? payments : "");
+            return "work/collections";
+        }
+        if ("field".equals(panel) && Boolean.TRUE.equals(model.getAttribute("operationsReady"))) {
+            var report = boards.operations(company, account);
+            model.addAttribute("report", report);
+            model.addAttribute("selected", report.selected(field));
+        } else if ("care".equals(panel) && Boolean.TRUE.equals(model.getAttribute("careReady"))) {
+            var report = boards.care(company, account);
+            model.addAttribute("report", report);
+            model.addAttribute("selected", report.selected(care));
+        } else {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return "work/status";
     }
 
     @GetMapping("/alerts")

@@ -7,6 +7,8 @@ import java.time.format.DateTimeFormatter;
 public record WorkCase(long customerId, Long projectId, Long inquiryId, String customerName,
                        String site, Long salesId, Long managerId, String status, boolean held,
                        LocalDateTime received, LocalDateTime contact, LocalDateTime quoted, long lastAssignment) {
+    private static final DateTimeFormatter RECEIVED = DateTimeFormatter.ofPattern("MM.dd HH:mm");
+
     public String label() {
         return customerName + " · " + (projectId == null ? "빠른 상담 #" + inquiryId : site);
     }
@@ -33,6 +35,6 @@ public record WorkCase(long customerId, Long projectId, Long inquiryId, String c
     }
 
     public String receivedLabel() {
-        return received.format(DateTimeFormatter.ofPattern("MM.dd HH:mm"));
+        return RECEIVED.format(received);
     }
 }

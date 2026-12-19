@@ -1,6 +1,7 @@
 package com.roofandwall.interior.auth.controller;
 
 import com.roofandwall.interior.auth.service.StaffPrincipal;
+import com.roofandwall.interior.finance.FinancePermissions;
 import com.roofandwall.interior.work.WorkDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -10,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.server.ResponseStatusException;
@@ -18,10 +20,12 @@ import org.springframework.web.server.ResponseStatusException;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class CurrentStaffAdvice {
     private final WorkDirectory directory;
+    private final FinancePermissions finance;
     private final SecurityContextLogoutHandler logout = new SecurityContextLogoutHandler();
 
-    public CurrentStaffAdvice(WorkDirectory directory) {
+    public CurrentStaffAdvice(WorkDirectory directory, FinancePermissions finance) {
         this.directory = directory;
+        this.finance = finance;
     }
 
     @ModelAttribute("workReady")
@@ -31,12 +35,16 @@ public class CurrentStaffAdvice {
 
     @ModelAttribute("currentStaff")
     public StaffPrincipal currentStaff(@AuthenticationPrincipal StaffPrincipal staff,
-                                       HttpServletRequest request, HttpServletResponse response) {
-        // 로그인 후 계정 비활성화·소속 변경·이메일 인증 해제도 다음 화면과 저장 요청에 적용한다.
-        if (staff != null && !directory.active(staff.getCompanyId(),staff.getAccountId())) {
+                                       HttpServletRequest request, HttpServletResponse response, Model model) {
+        // membership도 같은 소속·활성 상태·이메일 인증을 확인한다. 재무 스키마가 없는 업체는 기존 검사를 사용한다.
+        var member = staff == null ? null : finance.membership(staff.getCompanyId(), staff.getAccountId());
+        if (staff != null && member == null && !directory.active(staff.getCompanyId(),staff.getAccountId())) {
             logout.logout(request,response,SecurityContextHolder.getContext().getAuthentication());
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
+        model.addAttribute("financeReady", member != null && (member.admin() || member.enabled()));
+        model.addAttribute("financeAdmin", member != null && member.admin());
+        model.addAttribute("hasMembership", member != null);
         return staff;
     }
 }

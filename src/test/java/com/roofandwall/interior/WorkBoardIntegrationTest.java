@@ -92,6 +92,41 @@ class WorkBoardIntegrationTest {
     }
 
     @Test
+    void dashboardFragmentsKeepScopeAndPostProtectionWithoutLoadingOtherPanels() throws Exception {
+        task(1, OffsetDateTime.now().minusDays(1), "실측");
+        task(2, OffsetDateTime.now().minusDays(1), "견적 발송");
+        var html = mvc.perform(get("/home/tasks?view=late&mine=true").with(TestStaff.signedIn()))
+                .andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(html).contains("id=\"work-list\"", "id=\"work-stats\"", "실측", "성수 매장",
+                        "name=\"_csrf\"", "name=\"version\"", "data-mine=\"true\"")
+                .doesNotContain("견적 발송", "외부 현장", "보관 현장", "시공 현황", "<html");
+        mvc.perform(get("/home/tasks?view=invalid").with(TestStaff.signedIn()))
+                .andExpect(status().isOk()).andExpect(model().attribute("view", "open"));
+        mvc.perform(get("/home/panel?panel=invalid").with(TestStaff.signedIn()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void fullPageLinksOpenSelectedPanelsAndDeferLongDetails() throws Exception {
+        for (int i = 1; i <= 6; i++) {
+            jdbc.update("""
+                    INSERT INTO interior_cms.work_schedules(id,company_id,created_at,updated_at,project_id,type,starts_at,ends_at,status)
+                    VALUES(?,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,201,'전기',?,?,'DELAYED')
+                    """, i, OffsetDateTime.now().minusHours(2), OffsetDateTime.now().plusHours(1));
+        }
+        var html = mvc.perform(get("/home").with(TestStaff.signedIn())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(html).contains("/js/dashboard.js", "aria-controls=\"field-delay\"", "field=delay#construction")
+                .doesNotContain("schedules#schedule-6", "estimate-form.css", "/css/analytics.css");
+        for (var url : new String[]{"/home?field=delay", "/home/panel?panel=field&field=delay"}) {
+            var selected = mvc.perform(get(url).with(TestStaff.signedIn())).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            assertThat(selected).contains("aria-expanded=\"true\"", "schedules#schedule-6");
+        }
+    }
+
+    @Test
     void rendersAllPanelsAndAcknowledgesOnlyCurrentStaffAlerts() throws Exception {
         task(1, OffsetDateTime.now().minusDays(1), "실측");
         for (String view : new String[]{"open", "today", "late", "done", "new", "unassigned"}) {

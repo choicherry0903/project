@@ -1,10 +1,23 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:fragment="head(title)">
+<th:block th:fragment="base(title)">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="${title} + ' | 지붕과벽 CMS'">지붕과벽 CMS</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+</th:block>
+<th:block th:fragment="dashboard">
+  <th:block th:replace="~{layout/base :: base('업무 홈')}"></th:block>
+  <link rel="stylesheet" th:href="@{/css/work.css}">
+  <link rel="stylesheet" th:if="${careReady}" th:href="@{/css/care.css}">
+  <link rel="stylesheet" th:if="${briefingReady}" th:href="@{/css/briefing.css}">
+  <link rel="stylesheet" th:if="${billingReady or operationsReady or careReady}" th:href="@{/css/collections.css}">
+  <link rel="stylesheet" th:if="${operationsReady or careReady}" th:href="@{/css/operations.css}">
+  <link rel="stylesheet" th:if="${financeReady}" th:href="@{/css/report.css}">
+  <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</th:block>
+<head th:fragment="head(title)">
+  <th:block th:replace="~{layout/base :: base(${title})}"></th:block>
   <link rel="stylesheet" th:href="@{/css/customers.css}">
   <link rel="stylesheet" th:href="@{/css/history.css}">
   <link rel="stylesheet" th:href="@{/css/work.css}">

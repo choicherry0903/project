@@ -1,4 +1,7 @@
 server:
+  compression:
+    enabled: true
+    min-response-size: 1KB
   address: 0.0.0.0
   port: ${PORT:10000}
   forward-headers-strategy: framework
@@ -10,6 +13,18 @@ server:
     threads:
       max: 16
       min-spare: 2
+
+spring:
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 7d
+      chain:
+        strategy:
+          content:
+            enabled: true
+            paths: /css/**,/js/**
 
 ai:
   service:

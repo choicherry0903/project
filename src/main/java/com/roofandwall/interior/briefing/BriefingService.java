@@ -8,7 +8,6 @@ import com.roofandwall.interior.work.WorkCase;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
-import java.math.BigInteger;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -105,7 +104,7 @@ public class BriefingService {
         }
         contact(rows,board);
         if (!sites.isEmpty()) recurrences(rows,company,today,sites);
-        if (finance!=null && finance.companyId()==company) costs(rows,company,finance);
+        if (finance!=null && finance.companyId()==company) costs(rows,finance);
         var groups = rows.stream().collect(Collectors.groupingBy(Action::topic,
                 () -> new EnumMap<>(Topic.class),Collectors.toList()));
         return new Digest(groups.entrySet().stream().map(g -> new Bucket(g.getKey(),g.getValue())).toList());
@@ -159,19 +158,10 @@ public class BriefingService {
                 });
     }
 
-    private void costs(List<Action> rows, long company, FinanceReportService.Summary finance) {
-        var budgets = new HashMap<Long,BigInteger>();
-        jdbc.sql("""
-                SELECT b.project_id,SUM(i.amount)
-                FROM interior_cms.project_budgets b JOIN interior_cms.project_budget_items i
-                    ON i.company_id=b.company_id AND i.budget_id=b.id
-                WHERE b.company_id=:company GROUP BY b.project_id
-                """).param("company",company).query(r -> {
-                    budgets.put(r.getLong(1),r.getBigDecimal(2).toBigIntegerExact());
-                });
+    private void costs(List<Action> rows, FinanceReportService.Summary finance) {
         for (var site : finance.sites()) {
             var path="/customers/"+site.id()+"/profit";
-            var budget=budgets.get(site.id());
+            var budget=site.budget();
             if (budget!=null && site.actual().compareTo(budget)>0)
                 rows.add(new Action(Topic.OVER_BUDGET,site.name(),
                         "예산 대비 %,d원 초과".formatted(site.actual().subtract(budget)),path,site.id()));

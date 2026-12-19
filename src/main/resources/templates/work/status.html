@@ -1,0 +1,32 @@
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="summary(report,selected,panel)"
+         class="panel ops-panel" th:with="field=${panel=='field'},anchor=${field?'construction':'care'}"
+         th:id="${anchor}" th:attr="data-panel=${panel},aria-label=${field?'시공 현황':'준공·A/S 현황'}">
+  <div class="ops-overview" th:classappend="${field?'':'care-overview'}">
+    <div class="ops-heading">
+      <h2 th:text="${field?'시공 현황':'준공·A/S 현황'}"></h2>
+      <a class="text-link" th:if="${field}" th:href="@{/schedule}">전체 일정 →</a>
+      <a class="text-link" th:unless="${field}" th:href="@{/customers}">현장 찾기 →</a>
+    </div>
+    <a th:each="group : ${report.filters()}" th:with="count=${report.rows(group).size()},key=${selected==group?'':group.key}"
+       th:href="${field} ? @{/home(view=${view},mine=${mine},field=${key})} + '#construction' : @{/home(view=${view},mine=${mine},care=${key})} + '#care'"
+       th:attr="data-filter=${group.key},aria-controls=|${panel}-${group.key}|,aria-expanded=${selected==group}"
+       th:classappend="${group.urgent() and count>0?'work-urgent':''}">
+      <span th:text="${group.label}"></span>
+      <strong th:text="${count}"></strong>
+    </a>
+  </div>
+  <div th:each="group : ${report.filters()}" th:with="rows=${report.rows(group)}"
+       th:id="|${panel}-${group.key}|" th:hidden="${selected!=group}" th:attr="data-detail=${group.key}">
+    <th:block th:if="${selected==group or rows.size()<=inlineRows}">
+      <div class="collection-hint">
+        <span th:text="${group.hint}"></span>
+        <a class="text-link" data-close th:href="@{/home(view=${view},mine=${mine})} + '#' + ${anchor}">접기</a>
+      </div>
+      <a class="ops-entry" th:each="entry : ${rows}" th:href="${entry.path()}">
+        <strong th:text="${entry.site.label()}"></strong><span th:text="${entry.detail}"></span>
+        <span class="text-link">보기 →</span>
+      </a>
+      <div class="empty-state" th:if="${rows.isEmpty()}" th:text="${field?'해당하는 현장이 없습니다.':'해당하는 건이 없습니다.'}"></div>
+    </th:block>
+  </div>
+</section>

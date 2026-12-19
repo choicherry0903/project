@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout/base :: head('로그인')}"></head>
+<head><th:block th:replace="~{layout/base :: base('로그인')}"></th:block></head>
 <body class="login-page">
 <main class="login-card">
   <a class="brand" th:href="@{/login}"><span class="brand-mark" aria-hidden="true">집</span><span>지붕과벽<small>업무 관리</small></span></a>

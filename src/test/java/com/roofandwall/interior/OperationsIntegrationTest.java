@@ -109,6 +109,23 @@ class OperationsIntegrationTest {
         assertThat(boards.board(1,2,false,"open").alerts()).anyMatch(a->a.key().equals(alert.key()) && a.read());
         mvc.perform(get("/home?field=issue").with(TestStaff.signedIn()))
                 .andExpect(content().string(containsString("/customers/201/logs#log-601")));
+        // 같은 날짜와 ID가 서로 다른 표에 있어도 두 목록의 날짜·ID 순서와 링크를 각각 유지한다.
+        db.update("""
+                INSERT INTO interior_cms.purchase_orders(id,company_id,created_at,updated_at,project_id,supplier_name,expected_date,status)
+                VALUES (601,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,201,'도배지',?,'ORDERED'),
+                       (600,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,201,'장판',?,'ORDERED')
+                """,start.toLocalDate().minusDays(1), start.toLocalDate().minusDays(2));
+        db.update("""
+                INSERT INTO interior_cms.work_logs(id,company_id,created_at,updated_at,schedule_id,author_id,work_date,content,issue,resolved)
+                VALUES(602,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,401,1,?,'작업','오염',false)
+                """,start.toLocalDate().minusDays(2));
+        var refreshed = boards.operations(1,2);
+        assertThat(refreshed.rows(SUPPLY)).extracting(row -> row.id()).containsExactly(600L,501L,601L);
+        assertThat(refreshed.rows(ISSUE)).extracting(row -> row.id()).containsExactly(602L,601L);
+        assertThat(refreshed.rows(SUPPLY).getLast().detail()).endsWith(" 입고 예정 · 도배지");
+        assertThat(refreshed.rows(ISSUE).getLast().detail()).endsWith(" · 전기 작업일지");
+        assertThat(refreshed.rows(SUPPLY).getLast().path()).endsWith("/orders#order-601");
+        assertThat(refreshed.rows(ISSUE).getLast().path()).endsWith("/logs#log-601");
         db.update("UPDATE interior_cms.purchase_orders SET status='RECEIVED'");
         db.update("UPDATE interior_cms.work_logs SET resolved=true");
         assertThat(boards.board(1,2,false,"open").alerts()).noneMatch(a->a.key().contains(":site:"));

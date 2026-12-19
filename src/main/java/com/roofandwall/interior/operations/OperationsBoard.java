@@ -116,23 +116,22 @@ public class OperationsBoard {
                 groups.get(Group.CREW).add(new Entry(Group.CREW,site,slot.id,slot.version,detail));
         }
         jdbc.sql("""
-                SELECT project_id,id,version,expected_date,supplier_name FROM interior_cms.purchase_orders
+                SELECT project_id,id,version,expected_date AS item_date,supplier_name AS title,TRUE AS supply
+                FROM interior_cms.purchase_orders
                 WHERE company_id=:company AND status IN ('ORDERED','PARTIAL') AND expected_date<:today
-                ORDER BY expected_date,id
-                """).param("company",company).param("today",today).query(rs -> {
-            WorkCase site = sites.get(rs.getLong(1));
-            if (site != null) groups.get(Group.SUPPLY).add(new Entry(Group.SUPPLY,site,rs.getLong(2),
-                    rs.getLong(3),rs.getString(4)+" 입고 예정 · "+rs.getString(5)));
-        });
-        jdbc.sql("""
-                SELECT s.project_id,l.id,l.version,l.work_date,s.type FROM interior_cms.work_logs l
+                UNION ALL
+                SELECT s.project_id,l.id,l.version,l.work_date,s.type,FALSE FROM interior_cms.work_logs l
                 JOIN interior_cms.work_schedules s ON s.company_id=l.company_id AND s.id=l.schedule_id
                 WHERE l.company_id=:company AND NOT l.resolved AND LENGTH(TRIM(l.issue))>0
-                ORDER BY l.work_date,l.id
-                """).param("company",company).query(rs -> {
-            WorkCase site = sites.get(rs.getLong(1));
-            if (site != null) groups.get(Group.ISSUE).add(new Entry(Group.ISSUE,site,rs.getLong(2),
-                    rs.getLong(3),rs.getString(4)+" · "+rs.getString(5)+" 작업일지"));
+                ORDER BY item_date,id
+                """).param("company",company).param("today",today).query(rs -> {
+            WorkCase site = sites.get(rs.getLong("project_id"));
+            if (site == null) return;
+            Group group = rs.getBoolean("supply") ? Group.SUPPLY : Group.ISSUE;
+            String title = rs.getString("title");
+            String detail = rs.getString("item_date") + (group == Group.SUPPLY
+                    ? " 입고 예정 · " + title : " · " + title + " 작업일지");
+            groups.get(group).add(new Entry(group, site, rs.getLong("id"), rs.getLong("version"), detail));
         });
         return report;
     }

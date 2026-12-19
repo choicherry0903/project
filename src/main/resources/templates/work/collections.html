@@ -1,10 +1,8 @@
-<!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org"><body>
-<section id="collections" class="panel collection-panel" aria-label="업체 수금 현황" th:fragment="summary(report)">
+<section xmlns:th="http://www.thymeleaf.org" id="collections" data-panel="payments" class="panel collection-panel" aria-label="업체 수금 현황" th:fragment="summary(report)">
   <div class="collection-figures">
     <div class="collection-heading"><h2>수금 현황</h2><small>업체 전체</small></div>
     <a th:each="filter : ${report.filters()}" th:classappend="${filter=='late' and !report.late.isEmpty()?'is-late':''}"
-       th:attr="aria-expanded=${payments==filter}"
+       th:attr="data-filter=${filter},aria-controls=|payments-${filter}|,aria-expanded=${payments==filter}"
        th:href="@{/home(view=${view},mine=${mine},payments=${payments==filter?'':filter})} + '#collections'">
       <span th:text="${filter=='all'?'전체 미수금':(filter=='soon'?'7일 내 입금 예정':'입금 지연')}"></span>
       <strong th:text="${report.amount(filter)}"></strong>
@@ -15,17 +13,19 @@
     <span>기존 계약 정보나 수금 내역을 확인해야 하는 현장은 집계에서 제외했습니다.</span>
     <a class="text-link" th:each="r : ${report.review}" th:href="@{/customers/{p}/payments(p=${r.projectId})}" th:text="${r.subject}"></a>
   </div>
-  <th:block th:unless="${payments.isEmpty()}">
-    <div class="collection-hint">
-      <span th:text="${payments=='soon'?'오늘부터 7일간 예정된 회차의 남은 금액입니다.':(payments=='late'?'입금 예정일이 지난 회차의 남은 금액입니다.':'수금 일정 미등록 금액과 예정·지연 금액을 모두 포함합니다.')}"></span>
-      <a class="text-link" th:href="@{/home(view=${view},mine=${mine})} + '#collections'">접기</a>
-    </div>
-    <a class="collection-line" th:each="r : ${report.rows(payments)}" th:href="${r.path()}">
-      <div><b th:text="${r.subject}"></b><small th:text="${r.date==null?'수금 계획 등록 필요':r.date.toString()+' · '+r.name}"></small></div>
-      <span class="badge" th:classappend="${r.late()?'work-urgent':''}" th:text="${r.label()}"></span>
-      <strong th:text="${r.balance()}"></strong>
-    </a>
-    <div class="empty-state" th:if="${report.rows(payments).isEmpty()}">해당하는 미수금이 없습니다.</div>
-  </th:block>
+  <div th:each="filter : ${report.filters()}" th:id="|payments-${filter}|" th:hidden="${payments!=filter}"
+       th:attr="data-detail=${filter}">
+    <th:block th:if="${payments==filter or report.count(filter)<=inlineRows}">
+      <div class="collection-hint">
+        <span th:text="${filter=='soon'?'오늘부터 7일간 예정된 회차의 남은 금액입니다.':(filter=='late'?'입금 예정일이 지난 회차의 남은 금액입니다.':'수금 일정 미등록 금액과 예정·지연 금액을 모두 포함합니다.')}"></span>
+        <a class="text-link" data-close th:href="@{/home(view=${view},mine=${mine})} + '#collections'">접기</a>
+      </div>
+      <a class="collection-line" th:each="r : ${report.rows(filter)}" th:href="${r.path()}">
+        <div><b th:text="${r.subject}"></b><small th:text="${r.date==null?'수금 계획 등록 필요':r.date.toString()+' · '+r.name}"></small></div>
+        <span class="badge" th:classappend="${r.late()?'work-urgent':''}" th:text="${r.label()}"></span>
+        <strong th:text="${r.balance()}"></strong>
+      </a>
+      <div class="empty-state" th:if="${report.rows(filter).isEmpty()}">해당하는 미수금이 없습니다.</div>
+    </th:block>
+  </div>
 </section>
-</body></html>

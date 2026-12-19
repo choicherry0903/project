@@ -67,7 +67,7 @@ class AuthIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/", "/home", "/alerts", "/inquiries", "/inquiries/new", "/customers", "/customers/regform", "/customers/detail", "/aicounsult"})
+    @ValueSource(strings = {"/", "/home", "/home/tasks", "/home/panel?panel=field", "/alerts", "/inquiries", "/inquiries/new", "/customers", "/customers/regform", "/customers/detail", "/aicounsult"})
     void businessScreensRequireLogin(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));
@@ -123,7 +123,7 @@ class AuthIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/home", "/customers", "/customers/detail", "/aicounsult", "/alerts", "/briefing"})
+    @ValueSource(strings = {"/home", "/home/tasks", "/home/panel?panel=care", "/customers", "/customers/detail", "/aicounsult", "/alerts", "/briefing"})
     void disablingAnAccountRevokesAnExistingSession(String url) throws Exception {
         var session = (MockHttpSession) mvc.perform(formLogin().user("office").password(PASSWORD))
                 .andExpect(authenticated()).andReturn().getRequest().getSession(false);

@@ -150,6 +150,26 @@ class FinanceReportIntegrationTest {
     }
 
     @Test
+    void splitPaymentsAndBudgetLinesDoNotMultiplyProjectCosts() {
+        db.update("INSERT INTO interior_cms.project_budgets(id,company_id,project_id,estimate_id,target_rate,updated_by) VALUES(1,1,201,301,20,1)");
+        db.update("INSERT INTO interior_cms.project_budget_items(company_id,budget_id,process_name,amount) VALUES(1,1,'도배',650),(1,1,'목공',150)");
+        db.update("""
+                INSERT INTO interior_cms.cost_payments(company_id,cost_id,paid_date,amount,created_by,request_key)
+                VALUES(1,701,DATE '2026-07-31',75,1,'july'),(1,701,DATE '2026-08-01',125,1,'august')
+                """);
+        db.update("UPDATE interior_cms.project_costs SET paid_amount=400 WHERE id=701");
+
+        var july=reports.summary(1,MONTH);
+        var site=july.sites().stream().filter(s -> s.id()==201).findFirst().orElseThrow();
+        assertThat(site.budget()).isEqualTo(java.math.BigInteger.valueOf(800));
+        assertThat(site.actual()).isEqualTo(java.math.BigInteger.valueOf(900));
+        assertThat(site.paid()).isEqualTo(java.math.BigInteger.valueOf(400));
+        assertThat(july.incurred()).isEqualTo(java.math.BigInteger.valueOf(960));
+        assertThat(july.payments()).isEqualTo(java.math.BigInteger.valueOf(275));
+        assertThat(reports.summary(1,MONTH.plusMonths(1)).payments()).isEqualTo(java.math.BigInteger.valueOf(125));
+    }
+
+    @Test
     void groupsQuoteItemsAndRejectsStaleAndTamperedBudgetChanges() throws Exception {
         assertThat(page(BUDGET)).contains("1,100원","도배","목표 이익률","_csrf");
         mvc.perform(budget(-1,"철거","20")).andExpect(model().attributeHasErrors("budgetForm"));

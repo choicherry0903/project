@@ -58,7 +58,13 @@ public class TaskService {
     }
 
     public List<TaskItem> forDashboard(long companyId, boolean includeCompleted) {
-        return directory.ready() ? find(companyId, includeCompleted ? "" : "AND t.completed_at IS NULL", null) : List.of();
+        return forDashboard(companyId, includeCompleted, null);
+    }
+
+    public List<TaskItem> forDashboard(long companyId, boolean includeCompleted, Long assigneeId) {
+        String filter = includeCompleted ? "" : "AND t.completed_at IS NULL";
+        if (assigneeId != null) filter += " AND t.assignee_id = :id";
+        return directory.ready() ? find(companyId, filter, assigneeId) : List.of();
     }
 
     TaskItem require(long companyId, long id) {
@@ -66,9 +72,7 @@ public class TaskService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
-    private List<TaskItem> find(long companyId, String filter, Long id) {
-        var query = jdbc.sql("""
-                SELECT t.*, c.name AS customer_name, p.name AS project_name, s.display_name
+    private static final String VISIBLE_TASKS = """
                 FROM interior_cms.followup_tasks t
                 JOIN interior_cms.customers c ON c.company_id = t.company_id AND c.id = t.customer_id
                 JOIN interior_cms.staff_accounts s ON s.company_id = t.company_id AND s.id = t.assignee_id
@@ -78,9 +82,34 @@ public class TaskService {
                   ON q.company_id = t.company_id AND q.customer_id = t.customer_id AND q.id = t.inquiry_id
                  AND q.project_id IS NULL
                 WHERE t.company_id = :company AND c.archived = FALSE AND (p.id IS NOT NULL OR q.id IS NOT NULL)
-                  %s
+                """;
+
+    public record DashboardCounts(long today, long overdue) {}
+
+    public DashboardCounts dashboardCounts(long companyId, Long assigneeId, LocalDateTime now) {
+        if (!directory.ready()) return new DashboardCounts(0, 0);
+        var day = now.toLocalDate();
+        var query = jdbc.sql("""
+                SELECT COUNT(CASE WHEN t.due_at >= :dayStart AND t.due_at < :dayEnd THEN 1 END),
+                       COUNT(CASE WHEN t.due_at < :now THEN 1 END)
+                """ + VISIBLE_TASKS + " AND t.completed_at IS NULL"
+                + (assigneeId != null ? " AND t.assignee_id = :assignee" : ""))
+                .param("company", companyId)
+                .param("dayStart", day.atStartOfDay(TaskItem.SEOUL).toOffsetDateTime())
+                .param("dayEnd", day.plusDays(1).atStartOfDay(TaskItem.SEOUL).toOffsetDateTime())
+                .param("now", now.atZone(TaskItem.SEOUL).toOffsetDateTime());
+        if (assigneeId != null) query.param("assignee", assigneeId);
+        return query.query((rs, n) -> new DashboardCounts(rs.getLong(1), rs.getLong(2))).single();
+    }
+
+    private List<TaskItem> find(long companyId, String filter, Long id) {
+        var query = jdbc.sql("""
+                SELECT t.id, t.project_id, t.inquiry_id, t.kind, t.assignee_id, t.due_at, t.description,
+                       t.completed_at, t.version, c.name AS customer_name, p.name AS project_name, s.display_name
+                """ + VISIBLE_TASKS + filter + """
+
                 ORDER BY CASE WHEN t.completed_at IS NULL THEN 0 ELSE 1 END, t.due_at, t.id
-                """.formatted(filter)).param("company", companyId);
+                """).param("company", companyId);
         if (id != null) query.param("id", id);
         return query.query((rs, n) -> new TaskItem(rs.getLong("id"), rs.getObject("project_id", Long.class),
                         rs.getObject("inquiry_id", Long.class), rs.getString("customer_name"), rs.getString("project_name"),

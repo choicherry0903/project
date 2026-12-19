@@ -1,0 +1,115 @@
+package com.roofandwall.interior;
+
+import com.roofandwall.interior.auth.service.StaffPrincipal;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestExecutionListeners;
+import org.springframework.test.context.support.DependencyInjectionTestExecutionListener;
+import org.springframework.test.context.transaction.TransactionalTestExecutionListener;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:home-count-${random.uuid};MODE=PostgreSQL;"
+        + "DB_CLOSE_DELAY=-1;QUERY_STATISTICS=TRUE;QUERY_STATISTICS_MAX_ENTRIES=1000")
+@ActiveProfiles("test")
+@AutoConfigureMockMvc
+@Transactional
+@TestExecutionListeners(listeners = {DependencyInjectionTestExecutionListener.class,
+        TransactionalTestExecutionListener.class}, inheritListeners = false)
+class HomeQueryCountTest {
+    @Autowired JdbcTemplate db;
+    @Autowired MockMvc mvc;
+
+    @Test
+    void homeQueryCountStaysBoundedAndFragmentsCostLess() throws Exception {
+        db.update("""
+                INSERT INTO interior_cms.staff_accounts(id,company_id,username,display_name,role,password_hash,active)
+                VALUES(1,1,'owner','관리자','ADMIN','unused',true)
+                """);
+        long first = home(0); // 최초 스키마 확인 비용은 별도로 측정한다.
+        long empty = home(0);
+        addProject(1);
+        long one = home(1);
+        for (int i = 2; i <= 12; i++) addProject(i);
+        long many = home(12);
+        System.out.printf("GET /home SQL: first=%d empty=%d one=%d twelve=%d%n", first, empty, one, many);
+        long tasks = measure("/home/tasks?view=today", "오늘");
+        long payments = measure("/home/panel?panel=payments&payments=all", "id=\"collections\"");
+        long field = measure("/home/panel?panel=field&field=sites", "id=\"construction\"");
+        long care = measure("/home/panel?panel=care&care=urgent", "id=\"care\"");
+        System.out.printf("GET /home fragments SQL: tasks=%d payments=%d field=%d care=%d%n",
+                tasks, payments, field, care);
+        assertThat(empty).isPositive();
+        assertThat(one).isPositive();
+        assertThat(many).as("현장별 추가 조회 방지").isEqualTo(one).isLessThanOrEqualTo(20);
+        assertThat(tasks).as("오늘 업무").isPositive().isLessThanOrEqualTo(5);
+        assertThat(payments).as("수금 현황").isPositive().isLessThan(many);
+        assertThat(field).as("시공 현황").isPositive().isLessThan(many);
+        assertThat(care).as("준공·A/S 현황").isPositive().isLessThan(many);
+    }
+
+    private long home(int projects) throws Exception {
+        return projects == 0 ? measure("/home", "시공 현황", "경영 현황")
+                : measure("/home", "시공 현황", "경영 현황", "검증 현장 " + projects);
+    }
+
+    private long measure(String url, String... expected) throws Exception {
+        long before = reads();
+        var staff = new StaffPrincipal(1, 1, "owner", "unused", "관리자", "ADMIN", true);
+        var page = mvc.perform(get(url).with(user(staff))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        long count = reads() - before;
+        assertThat(page).as(url).contains(expected);
+        if (!url.equals("/home")) assertThat(page).as(url).doesNotContain("<html", "id=\"main\"");
+        return count;
+    }
+
+    private long reads() {
+        return db.queryForObject("""
+                SELECT COALESCE(SUM(EXECUTION_COUNT), 0) FROM INFORMATION_SCHEMA.QUERY_STATISTICS
+                WHERE SQL_STATEMENT NOT LIKE '%INFORMATION_SCHEMA.QUERY_STATISTICS%'
+                  AND (UPPER(TRIM(SQL_STATEMENT)) LIKE 'SELECT%' OR UPPER(TRIM(SQL_STATEMENT)) LIKE 'WITH%')
+                """, Long.class);
+    }
+
+    private void addProject(int id) {
+        db.update("""
+                INSERT INTO interior_cms.customers(id,company_id,name,phone,archived)
+                VALUES(?,1,'검증 고객',?,false)
+                """, id, "0100000%04d".formatted(id));
+        db.update("""
+                INSERT INTO interior_cms.construction_projects(id,company_id,customer_id,name,address,status)
+                VALUES(?,1,?,?,'서울','CONTRACTED')
+                """, id, id, "검증 현장 " + id);
+        db.update("""
+                INSERT INTO interior_cms.followup_tasks
+                    (company_id,customer_id,project_id,kind,assignee_id,due_at,created_by,request_key)
+                VALUES(1,?,?,'실측',1,CURRENT_TIMESTAMP,1,?)
+                """, id, id, "task-" + id);
+        db.update("""
+                INSERT INTO interior_cms.estimates(id,company_id,project_id,created_at,updated_at,revision,status,
+                        confirmed_at,discount,tax_rate,supply_amount,tax_amount,total_amount)
+                VALUES(?,1,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,1,'ACCEPTED',CURRENT_TIMESTAMP,0,0,1000,0,1000)
+                """, id, id);
+        db.update("""
+                INSERT INTO interior_cms.construction_contracts(id,company_id,project_id,estimate_id,created_at,updated_at,
+                        consented_at,consent_method,scope_snapshot,total_amount,start_date,end_date,customer_name,
+                        customer_phone,site_name,site_address,issuer,quoted_amount,created_by)
+                VALUES(?,1,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'대면','도배',1000,
+                    CURRENT_DATE,CURRENT_DATE,'검증 고객','01000000000','검증 현장','서울','시공사',1000,1)
+                """, id, id, id);
+        db.update("""
+                INSERT INTO interior_cms.payment_plans(company_id,created_at,updated_at,contract_id,name,due_date,amount)
+                VALUES(1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?,'잔금',CURRENT_DATE,1000)
+                """, id);
+    }
+}
